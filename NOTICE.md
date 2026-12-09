@@ -18,9 +18,12 @@ The Vercel AI SDK (`ai`, `@ai-sdk/openai-compatible`, and `@ai-sdk/anthropic`)
 is Apache-2.0. It is a dependency. Its source is not copied into this
 repository.
 
-OpenUI Lang (`@openuidev/lang-core`) is MIT. It is a dependency. Its source is
-not copied into this repository. The paid Thesys Gateway and Autofix are not
-used.
+OpenUI Lang (`@openuidev/lang-core` and `@openuidev/react-lang`) is MIT. It is a
+dependency. Its source is not copied into this repository. The paid Thesys
+Gateway and Autofix are not used.
+
+Recharts is MIT. It is a dependency. Its source is not copied into this
+repository.
 
 The Bigcapital HTTP adapter is generated from the OpenAPI schema at tag
 `v0.25.52` (`shared/sdk-ts/openapi.json`, 355 paths). That file is a schema, not

@@ -33,12 +33,17 @@ dates off weekends and the 2026–2027 public holidays. Nothing is sent to SARS.
 `packages/agent` lists tools with the MCP client, builds the OpenUI library
 prompt, and streams OpenUI Lang. It parses that text with `createParser`,
 repairs it once, and otherwise stores a fallback screen. Tests use a scripted
-model. The agent does not approve proposals. `record_expense_from_slip` still
-only creates a proposal. A live model probe runs only when a key is configured.
+model. The agent does not approve proposals. `packages/ui-library` is the OpenUI
+component library. `ProposalCard` takes only a proposal id and loads the
+canonical preview from the server, so the model does not type amounts. Approve,
+reject, and the other custom actions are delivered to the host. A gallery page
+in that package renders the components. `record_expense_from_slip` still only
+creates a proposal. A live model probe runs only when a key is configured.
 `approve_proposal` and `reject_proposal` are not listed to models. `apps/mcp`
 hosts those tools over Streamable HTTP at `/mcp`, and it ships a stdio command
 named from `PRODUCT_NAME`. The stdio command uses the in-memory ledger. Set
-`LEDGER_CURRENCY` to a 3-letter code. There is no UI yet.
+`LEDGER_CURRENCY` to a 3-letter code. The web shell is not in this tree yet. Run
+the component gallery with `pnpm --filter @tallyhand/ui-library gallery`.
 
 ## Prerequisites
 
