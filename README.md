@@ -1,4 +1,4 @@
-# Tallyhand
+# Owneryard
 
 **Your books, by conversation.** Open-source AI bookkeeper for South African
 SMEs. Ask, review, approve. Web, WhatsApp, or any MCP agent.
@@ -6,7 +6,7 @@ SMEs. Ask, review, approve. Web, WhatsApp, or any MCP agent.
 An open, self-hostable alternative to QuickBooks and Xero for SA small
 businesses, built around approvals, VAT201 drafts and WhatsApp slips.
 
-Tallyhand is a working name. It lives in `PRODUCT_NAME` in
+Owneryard is a working name. It lives in `PRODUCT_NAME` in
 [`packages/config`](packages/config). This repository is MIT. Bigcapital is a
 separate AGPL-3.0 service and is not included. See [NOTICE.md](NOTICE.md).
 

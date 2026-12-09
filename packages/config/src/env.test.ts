@@ -21,7 +21,7 @@ function validEnv(
   return {
     NODE_ENV: "test",
     APP_BASE_URL: "https://books.example.co.za",
-    DATABASE_URL: "postgres://tallyhand:change-me@postgres:5432/tallyhand",
+    DATABASE_URL: "postgres://owneryard:change-me@postgres:5432/owneryard",
     POSTGRES_PASSWORD: "change-me",
     REDIS_URL: "redis://redis:6379",
     DOCUMENT_STORE: "local",
@@ -37,7 +37,7 @@ function validEnv(
 
 describe("PRODUCT_NAME", () => {
   it("is the working name", () => {
-    expect(PRODUCT_NAME).toBe("Tallyhand");
+    expect(PRODUCT_NAME).toBe("Owneryard");
   });
 });
 
@@ -187,7 +187,7 @@ describe("redactConfig", () => {
     expect(redacted.BIGCAPITAL_API_KEY).toBe("[redacted]");
     expect(redacted.LLM_CHAT_API_KEY).toBe("[redacted]");
     expect(redacted.DATABASE_URL).toBe(
-      "postgres://[redacted]@postgres:5432/tallyhand",
+      "postgres://[redacted]@postgres:5432/owneryard",
     );
     expect(redacted.WA_APPROVE_MAX_CENTS).toBe("5000000");
     expect(serialised).not.toContain(SENTINEL_SECRET);

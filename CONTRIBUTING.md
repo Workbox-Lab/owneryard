@@ -1,4 +1,4 @@
-# Contributing to Tallyhand
+# Contributing to Owneryard
 
 Thank you for helping. This project is maintained by
 [Workbox Lab]({{PRODUCTS_INDEX_URL}}). We want the path from "I noticed
