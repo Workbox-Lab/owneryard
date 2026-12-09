@@ -23,6 +23,8 @@ build/
 out/
 coverage/
 *.log
+.turbo/
+*.tsbuildinfo
 
 # Secrets
 *.pem

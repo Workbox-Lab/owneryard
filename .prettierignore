@@ -1,0 +1,14 @@
+node_modules
+dist
+coverage
+.turbo
+pnpm-lock.yaml
+site
+docs
+CODE_OF_CONDUCT.md
+NEW_PRODUCT.md
+labels.json
+.github/ISSUE_TEMPLATE
+.github/PULL_REQUEST_TEMPLATE.md
+.github/workflows/pages.yml
+.github/workflows/release.yml

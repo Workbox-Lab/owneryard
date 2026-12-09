@@ -1,53 +1,32 @@
-# {{PRODUCT_NAME}}
+# Tallyhand
 
-{{TAGLINE}}
+**Your books, by conversation.** Open-source AI bookkeeper for South African
+SMEs. Ask, review, approve. Web, WhatsApp, or any MCP agent.
 
-Open-source alternative to {{INSPIRED_BY}}.
+An open, self-hostable alternative to QuickBooks and Xero for SA small
+businesses, built around approvals, VAT201 drafts and WhatsApp slips.
 
-![Demo](docs/demo.gif)
+Tallyhand is a working name. It lives in `PRODUCT_NAME` in
+[`packages/config`](packages/config). This repository is MIT. Bigcapital is a
+separate AGPL-3.0 service and is not included. See [NOTICE.md](NOTICE.md).
 
-> Drop a short looping GIF or muted screen recording at `docs/demo.gif` before you launch. Until then, this image slot will be broken — that is expected.
+This milestone is the monorepo scaffold: pnpm workspaces, Turborepo, TypeScript,
+eslint, Prettier, Vitest, and environment parsing. No ledger and no UI yet.
 
-## Install
+## Prerequisites
+
+- Node.js `>=26.14 <27` (CI uses 26.14.0)
+- pnpm 12.28.0 (`packageManager` in `package.json`)
+
+## Scripts
 
 ```bash
-{{INSTALL_COMMAND}}
+pnpm install
+pnpm check
 ```
 
-## Quickstart
+`pnpm check` runs lint, typecheck, unit tests, and build.
 
-1. Install with the command above.
-2. Run the app (see the command printed after install, or `{{PRODUCT_SLUG}} --help`).
-3. Open the URL it prints and try the one headline task this v0 is built for.
-
-Self-host it. There is no waitlist and no required cloud account.
-
-## Features
-
-- Does the one headline job of {{INSPIRED_BY}}, in a narrow v0
-- Runs on your own machine or server
-- Open source (MIT)
-- Incremental releases — see the changelog and GitHub Releases
-
-v0 is intentionally small. If a feature is not listed here, it is probably not built yet. Open an issue or a pull request.
-
-## Roadmap
-
-- [ ] Polish the headline path from the first launch
-- [ ] Add the next most-requested feature from issues
-- [ ] Package for one-line updates
-- [ ] Invite "good first issue" contributions
-
-## Contributing
-
-Bug reports, small fixes and clear feature requests are welcome. Please read [CONTRIBUTING.md](CONTRIBUTING.md) and [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md). Issues labelled `good first issue` and `help wanted` are the best place to start.
-
-## Star this repo
-
-If this saved you a waitlist, a paywall or a closed beta, star the repository so other people can find it.
-
-[★ Star {{PRODUCT_NAME}}]({{REPO_URL}})
-
----
-
-By [Workbox Lab]({{PRODUCTS_INDEX_URL}}) · [More open-source products]({{PRODUCTS_INDEX_URL}}) · [@workboxlab]({{X_URL}})
+On pnpm 12, `pnpm ci` is the package manager's clean frozen install. It does not
+run the checks. Continuous integration runs `pnpm ci`, then `pnpm check`, then
+gitleaks.
