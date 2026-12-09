@@ -2,3 +2,6 @@ packages:
   - "packages/*"
 minimumReleaseAgeExclude:
   - eslint-config-prettier@10.2.0
+  - postgres@4.3.0
+allowBuilds:
+  esbuild: true

@@ -12,7 +12,9 @@ separate AGPL-3.0 service and is not included. See [NOTICE.md](NOTICE.md).
 
 `packages/core` keeps money as integer minor units and does not name a currency.
 Rand formatting, 15% VAT, tax codes, and SA invoice rules live in
-`packages/country-za`. No ledger and no UI yet.
+`packages/country-za`. `packages/db` stores those amounts as integer minor
+units. The schema does not name a currency or a tax code; a seed copies them
+from a country pack. No ledger and no UI yet.
 
 ## Prerequisites
 
