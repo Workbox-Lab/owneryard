@@ -1,3 +1,4 @@
+import type { BankImportProfile } from "@tallyhand/bank-import";
 import type {
   AuditDraft,
   AuditLogView,
@@ -31,5 +32,7 @@ export type CallerContext = {
       at: string,
     ): ChainedAuditEvent | Promise<ChainedAuditEvent>;
   };
+  /** Layouts the caller wants recognised. Omitted means generic CSV and OFX only. */
+  bankProfiles?: readonly BankImportProfile[];
   now?: () => Date;
 };

@@ -16,6 +16,7 @@
     "@hono/node-server": "2.1.11",
     "@modelcontextprotocol/hono": "2.0.2",
     "@modelcontextprotocol/server": "2.5.0",
+    "@tallyhand/bank-import": "workspace:*",
     "@tallyhand/config": "workspace:*",
     "@tallyhand/core": "workspace:*",
     "@tallyhand/ledger": "workspace:*",

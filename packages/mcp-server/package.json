@@ -20,6 +20,7 @@
   },
   "dependencies": {
     "@modelcontextprotocol/server": "2.5.0",
+    "@tallyhand/bank-import": "workspace:*",
     "@tallyhand/config": "workspace:*",
     "@tallyhand/core": "workspace:*",
     "@tallyhand/ledger": "workspace:*",

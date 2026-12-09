@@ -1,3 +1,4 @@
+import { southAfricanProfiles } from "@tallyhand/bank-import";
 import type { CountryPack, ReturnKind } from "@tallyhand/core";
 
 import { formatRand, parseRand, type MoneyFormat } from "./format.js";
@@ -89,6 +90,6 @@ export const zaPack: CountryPack = {
     },
   },
   bankProfiles() {
-    throw new PackCapabilityError("bankProfiles");
+    return southAfricanProfiles.map((profile) => ({ id: profile.id }));
   },
 };

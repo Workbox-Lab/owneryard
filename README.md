@@ -20,10 +20,14 @@ in-memory adapter that stores integer minor units and takes its currency and tax
 rates from the caller. `packages/ledger-bigcapital` is an HTTP adapter for an
 unmodified Bigcapital server. `packages/mcp-server` registers the MCP tools and
 filters them by role. Write tools return proposals and do not post to the ledger
-until a person approves. `approve_proposal` and `reject_proposal` are not listed
-to models. `apps/mcp` hosts those tools over Streamable HTTP at `/mcp`, and it
-ships a stdio command named from `PRODUCT_NAME`. The stdio command uses the
-in-memory ledger. Set `LEDGER_CURRENCY` to a 3-letter code. There is no UI yet.
+until a person approves. `import_bank_csv` parses CSV and OFX in
+`packages/bank-import` and still only creates a proposal. Bank layouts,
+including the South African ones, are data, so another country can add profiles
+without rewriting the parser. `approve_proposal` and `reject_proposal` are not
+listed to models. `apps/mcp` hosts those tools over Streamable HTTP at `/mcp`,
+and it ships a stdio command named from `PRODUCT_NAME`. The stdio command uses
+the in-memory ledger. Set `LEDGER_CURRENCY` to a 3-letter code. There is no UI
+yet.
 
 ## Prerequisites
 

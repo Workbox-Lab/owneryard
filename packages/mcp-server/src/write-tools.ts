@@ -1,6 +1,11 @@
 import { randomUUID } from "node:crypto";
 
 import {
+  fingerprint,
+  parseBankFile,
+  type ColumnMap,
+} from "@tallyhand/bank-import";
+import {
   ProposalError,
   lineFromExclusive,
   vatFromExclusive,
@@ -124,11 +129,36 @@ const slipInput = z.object({
   }),
 });
 
+const columnMapInput = z
+  .object({
+    date: z.string().trim().min(1),
+    description: z.string().trim().min(1),
+    amount: z.string().trim().min(1).optional(),
+    debit: z.string().trim().min(1).optional(),
+    credit: z.string().trim().min(1).optional(),
+    balance: z.string().trim().min(1).optional(),
+    delimiter: z.string().min(1).optional(),
+    date_order: z.enum(["YMD", "DMY", "MDY"]).optional(),
+    decimal_mark: z.enum([".", ","]).optional(),
+    has_header: z.boolean().optional(),
+    strip: z.array(z.string()).optional(),
+  })
+  .refine(
+    (map) =>
+      map.amount !== undefined ||
+      (map.debit !== undefined && map.credit !== undefined),
+    {
+      message:
+        "A column map needs an amount column or debit and credit columns",
+    },
+  );
+
 const importInput = z.object({
   bank_account_id: z.string().min(1),
   upload_id: z.string().min(1),
   profile: z.string().trim().min(1).optional(),
-  column_map: z.record(z.string(), z.string()).optional(),
+  column_map: columnMapInput.optional(),
+  content: z.string().min(1).max(1_000_000).optional(),
   lines: z
     .array(
       z.object({
@@ -297,12 +327,12 @@ export const writeTools: readonly ToolDefinition[] = [
   defineTool({
     name: "import_bank_csv",
     description:
-      "Propose a bank import from lines already supplied. The file is not parsed here.",
+      "Propose a bank import from CSV, OFX, or lines already supplied. Nothing is posted until approval.",
     action: "create_proposal",
     readOnly: false,
     input: importInput,
     async run(ctx, args) {
-      return propose(ctx, buildImport(args));
+      return propose(ctx, await buildImport(ctx, args));
     },
   }),
   defineTool({
@@ -711,37 +741,109 @@ async function buildSlip(
   };
 }
 
-function buildImport(args: z.infer<typeof importInput>): Built {
-  const lines = args.lines ?? [];
-  let total = 0n;
-  for (const line of lines) {
-    const amount = minorUnits(line.amount_cents);
-    total += amount < 0n ? -amount : amount;
+async function buildImport(
+  ctx: CallerContext,
+  args: z.infer<typeof importInput>,
+): Promise<Built> {
+  const seen = await fingerprintsOnAccount(ctx, args.bank_account_id);
+  if (args.content !== undefined) {
+    const parsed = parseBankFile({
+      content: args.content,
+      accountKey: args.bank_account_id,
+      profiles: ctx.bankProfiles ?? [],
+      seenFingerprints: seen,
+      ...(args.profile !== undefined ? { profileId: args.profile } : {}),
+      ...(args.column_map !== undefined
+        ? { columnMap: toColumnMap(args.column_map) }
+        : {}),
+    });
+    const warnings: Warning[] = [];
+    if (parsed.balanceCheck === "mismatch") {
+      warnings.push({
+        code: "VALIDATION",
+        message: "The running balance does not match the line amounts.",
+        severity: "warn",
+      });
+    }
+    if (parsed.lines.length === 0) {
+      warnings.push({
+        code: "CONFIG_MISSING",
+        message: "No statement lines were supplied.",
+        severity: "info",
+      });
+    }
+    let total = 0n;
+    for (const line of parsed.fresh) total += magnitude(line.amountMinor);
+    const preview = {
+      bank_account_id: args.bank_account_id,
+      upload_id: args.upload_id,
+      profile: parsed.profileId,
+      parsed_count: parsed.lines.length,
+      duplicate_count: parsed.duplicates.length,
+      new_count: parsed.fresh.length,
+      balance_check: parsed.balanceCheck,
+      opening_cents:
+        parsed.openingMinor === null ? null : cents(parsed.openingMinor),
+      closing_cents:
+        parsed.closingMinor === null ? null : cents(parsed.closingMinor),
+      normalised_csv: parsed.normalisedCsv,
+      lines: parsed.lines.map((line) => ({
+        date: line.date,
+        description: line.description,
+        amount_cents: cents(line.amountMinor),
+        duplicate: line.duplicate,
+        fingerprint: line.fingerprint,
+        ...optional({
+          balance_cents:
+            line.balanceMinor === undefined
+              ? undefined
+              : cents(line.balanceMinor),
+        }),
+      })),
+    };
+    return {
+      kind: "bank_import",
+      input: preview,
+      ledgerPayload: preview,
+      preview,
+      totalMinor: total,
+      warnings,
+      summary: `Bank import ${String(parsed.fresh.length)} new lines`,
+    };
   }
-  const warnings: Warning[] = [
-    {
-      code: "CONFIG_MISSING",
-      message: "Duplicate lines are not detected here.",
-      severity: "info",
-    },
-  ];
-  if (lines.length === 0) {
+  const supplied = (args.lines ?? []).map((line) => ({
+    date: line.date,
+    description: line.description,
+    amountMinor: minorUnits(line.amount_cents),
+  }));
+  const classified = classifySupplied(supplied, args.bank_account_id, seen);
+  const fresh = classified.filter((line) => !line.duplicate);
+  let total = 0n;
+  for (const line of fresh) total += magnitude(line.amountMinor);
+  const warnings: Warning[] = [];
+  if (classified.length === 0) {
     warnings.push({
       code: "CONFIG_MISSING",
-      message: "No statement lines were supplied. The file is not parsed here.",
+      message: "No statement lines were supplied.",
       severity: "info",
     });
   }
   const preview = {
     bank_account_id: args.bank_account_id,
     upload_id: args.upload_id,
-    parsed_count: lines.length,
-    duplicate_count: null,
-    new_count: lines.length,
-    lines: lines.map((line) => ({
+    parsed_count: classified.length,
+    duplicate_count: classified.length - fresh.length,
+    new_count: fresh.length,
+    balance_check: "unavailable",
+    opening_cents: null,
+    closing_cents: null,
+    normalised_csv: statementCsv(fresh),
+    lines: classified.map((line) => ({
       date: line.date,
       description: line.description,
-      amount_cents: line.amount_cents,
+      amount_cents: cents(line.amountMinor),
+      duplicate: line.duplicate,
+      fingerprint: line.fingerprint,
     })),
     ...optional({ profile: args.profile, column_map: args.column_map }),
   };
@@ -752,7 +854,7 @@ function buildImport(args: z.infer<typeof importInput>): Built {
     preview,
     totalMinor: total,
     warnings,
-    summary: `Bank import ${String(lines.length)} lines`,
+    summary: `Bank import ${String(fresh.length)} new lines`,
   };
 }
 
@@ -876,7 +978,7 @@ async function rebuild(
     case "record_expense":
       return buildExpense(ctx, parseInput(expenseInput, patch));
     case "bank_import":
-      return buildImport(parseInput(importInput, patch));
+      return buildImport(ctx, parseInput(importInput, patch));
     case "categorise_batch":
       return buildCategorise(ctx, parseInput(categoriseInput, patch));
     case "reconcile":
@@ -1032,6 +1134,88 @@ function minorUnits(value: number): bigint {
     throw new Error("Amount must be an integer number of minor units");
   }
   return BigInt(value);
+}
+
+function magnitude(amount: bigint): bigint {
+  return amount < 0n ? -amount : amount;
+}
+
+async function fingerprintsOnAccount(
+  ctx: CallerContext,
+  accountId: string,
+): Promise<string[]> {
+  const lines = await ctx.ledger.listUncategorised(accountId);
+  return lines.map((line) =>
+    fingerprint({
+      accountKey: accountId,
+      date: line.date,
+      amountMinor: line.amountMinor,
+      description: line.description,
+    }),
+  );
+}
+
+function classifySupplied(
+  lines: { date: string; description: string; amountMinor: bigint }[],
+  accountKey: string,
+  seenFingerprints: readonly string[],
+): {
+  date: string;
+  description: string;
+  amountMinor: bigint;
+  fingerprint: string;
+  duplicate: boolean;
+}[] {
+  const seen = new Set(seenFingerprints);
+  const accepted = new Set<string>();
+  return lines.map((line) => {
+    const id = fingerprint({
+      accountKey,
+      date: line.date,
+      amountMinor: line.amountMinor,
+      description: line.description,
+    });
+    const duplicate = seen.has(id) || accepted.has(id);
+    if (!duplicate) accepted.add(id);
+    return { ...line, fingerprint: id, duplicate };
+  });
+}
+
+function statementCsv(
+  lines: readonly { date: string; description: string; amountMinor: bigint }[],
+): string {
+  const rows = ["date,description,amount_minor"];
+  for (const line of lines) {
+    rows.push(
+      [line.date, csvField(line.description), line.amountMinor.toString()].join(
+        ",",
+      ),
+    );
+  }
+  return rows.join("\n");
+}
+
+function csvField(value: string): string {
+  if (/[",\n]/.test(value)) return `"${value.replaceAll('"', '""')}"`;
+  return value;
+}
+
+function toColumnMap(map: z.infer<typeof columnMapInput>): ColumnMap {
+  return {
+    date: map.date,
+    description: map.description,
+    ...(map.amount !== undefined ? { amount: map.amount } : {}),
+    ...(map.debit !== undefined ? { debit: map.debit } : {}),
+    ...(map.credit !== undefined ? { credit: map.credit } : {}),
+    ...(map.balance !== undefined ? { balance: map.balance } : {}),
+    ...(map.delimiter !== undefined ? { delimiter: map.delimiter } : {}),
+    ...(map.date_order !== undefined ? { dateOrder: map.date_order } : {}),
+    ...(map.decimal_mark !== undefined
+      ? { decimalMark: map.decimal_mark }
+      : {}),
+    ...(map.has_header !== undefined ? { hasHeader: map.has_header } : {}),
+    ...(map.strip !== undefined ? { strip: map.strip } : {}),
+  };
 }
 
 function parseInput<T>(schema: z.ZodType<T>, value: unknown): T {

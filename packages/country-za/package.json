@@ -19,6 +19,7 @@
     "build": "tsc -p tsconfig.build.json"
   },
   "dependencies": {
+    "@tallyhand/bank-import": "workspace:*",
     "@tallyhand/core": "workspace:*"
   },
   "devDependencies": {

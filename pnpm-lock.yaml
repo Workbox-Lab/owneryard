@@ -215,6 +215,9 @@ importers:
       '@modelcontextprotocol/server':
         specifier: 2.5.0
         version: 2.5.0
+      '@tallyhand/bank-import':
+        specifier: workspace:*
+        version: link:../../packages/bank-import
       '@tallyhand/config':
         specifier: workspace:*
         version: link:../../packages/config
@@ -237,6 +240,40 @@ importers:
       '@modelcontextprotocol/client':
         specifier: 2.5.0
         version: 2.5.0
+      '@types/node':
+        specifier: 26.6.11
+        version: 26.6.11
+      eslint:
+        specifier: 10.16.0
+        version: 10.16.0(supports-color@10.2.2)
+      eslint-config-prettier:
+        specifier: 10.2.0
+        version: 10.2.0(eslint@10.16.0(supports-color@10.2.2))
+      typescript:
+        specifier: 6.0.3
+        version: 6.0.3
+      typescript-eslint:
+        specifier: 8.75.0
+        version: 8.75.0(eslint@10.16.0(supports-color@10.2.2))(supports-color@10.2.2)(typescript@6.0.3)
+      vite:
+        specifier: 8.4.2
+        version: 8.4.2(@types/node@26.6.11)(esbuild@0.28.2)(tsx@4.23.15)
+      vitest:
+        specifier: 5.1.2
+        version: 5.1.2(@opentelemetry/api@1.9.1)(@types/node@26.6.11)(vite@8.4.2(@types/node@26.6.11)(esbuild@0.28.2)(tsx@4.23.15))
+
+  packages/bank-import:
+    dependencies:
+      ofx-data-extractor:
+        specifier: 1.6.0
+        version: 1.6.0
+      papaparse:
+        specifier: 5.7.1
+        version: 5.7.1
+    devDependencies:
+      '@eslint/js':
+        specifier: 10.0.1
+        version: 10.0.1(eslint@10.16.0(supports-color@10.2.2))
       '@types/node':
         specifier: 26.6.11
         version: 26.6.11
@@ -319,6 +356,9 @@ importers:
 
   packages/country-za:
     dependencies:
+      '@tallyhand/bank-import':
+        specifier: workspace:*
+        version: link:../bank-import
       '@tallyhand/core':
         specifier: workspace:*
         version: link:../core
@@ -467,6 +507,9 @@ importers:
       '@modelcontextprotocol/server':
         specifier: 2.5.0
         version: 2.5.0
+      '@tallyhand/bank-import':
+        specifier: workspace:*
+        version: link:../bank-import
       '@tallyhand/config':
         specifier: workspace:*
         version: link:../config
@@ -1821,6 +1864,9 @@ packages:
     resolution: {integrity: sha512-5vvB5+W7ePv+p3uqxi+RcW1XAzLW0/hxt3/4X4Lc4qHudzOhmBiBwOY6DRob4WnanAEGvNcLjF+KNOufrUoEQw==}
     engines: {node: '>=12.20.0'}
 
+  ofx-data-extractor@1.6.0:
+    resolution: {integrity: sha512-jdmdLgfab2QhSstZxEiMYiuCWrDSU5zwW/U5u+nS9HMfuU36Fef79bhXYrVzxSA1nE2EdtN6MM3Z8RgA3x5dfw==}
+
   openapi-typescript@7.13.0:
     resolution: {integrity: sha512-EFP392gcqXS7ntPvbhBzbF8TyBA+baIYEm791Hy5YkjDYKTnk/Tn5OQeKm5BIZvJihpp8Zzr4hzx0Irde1LNGQ==}
     hasBin: true
@@ -1838,6 +1884,9 @@ packages:
   p-locate@5.0.0:
     resolution: {integrity: sha512-LaNjtRWUBY++zB5nE/NwcaoMylSPk+S+ZHNB1TzdbMJMny6dynpAGt7X/tl/QYq3TIeE6nxHppbo2LGymrG5Pw==}
     engines: {node: '>=10'}
+
+  papaparse@5.7.1:
+    resolution: {integrity: sha512-qOR+UDWv6D3hMxnWWOk0ZpBdCkd+kw5Yh7aXOaNSQU8A+73EA2bhW7EiUix/hY0yulUi5FRvt7PpYSI2VDvY0g==}
 
   parse-json@8.3.0:
     resolution: {integrity: sha512-ybiGyvspI+fAoRQbIPRddCcSTV9/LsJbf0e/S85VLowVGzRmokfneg2kwVW/KU5rOXrPSbF1qAKPMgNTqqROQQ==}
@@ -3094,6 +3143,8 @@ snapshots:
 
   obug@3.0.0: {}
 
+  ofx-data-extractor@1.6.0: {}
+
   openapi-typescript@7.13.0(typescript@6.0.3):
     dependencies:
       '@redocly/openapi-core': 1.34.25(supports-color@10.2.2)
@@ -3120,6 +3171,8 @@ snapshots:
   p-locate@5.0.0:
     dependencies:
       p-limit: 3.1.0
+
+  papaparse@5.7.1: {}
 
   parse-json@8.3.0:
     dependencies:

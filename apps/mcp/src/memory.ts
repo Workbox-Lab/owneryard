@@ -1,3 +1,4 @@
+import { southAfricanProfiles } from "@tallyhand/bank-import";
 import {
   MemoryAuditLog,
   ProposalBook,
@@ -46,6 +47,7 @@ export function memoryContext(options: MemoryHostOptions): CallerContext {
       }),
     }),
     audit,
+    bankProfiles: southAfricanProfiles,
   };
 }
 

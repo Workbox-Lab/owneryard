@@ -157,6 +157,50 @@ describe("write tools", () => {
     expect(imported.structuredContent).toMatchObject({
       kind: "bank_import",
       status: "pending",
+      total_cents: 0,
+      preview: {
+        parsed_count: 1,
+        duplicate_count: 1,
+        new_count: 0,
+        balance_check: "unavailable",
+      },
+    });
+
+    const fromFile = await runTool(ctx, "import_bank_csv", {
+      bank_account_id: bankAccountId,
+      upload_id: "file-2",
+      content: "When,What,Amt,Bal\n2026-04-01,Coffee,12.50,12.50\n",
+      column_map: {
+        date: "When",
+        description: "What",
+        amount: "Amt",
+        balance: "Bal",
+        date_order: "YMD",
+        decimal_mark: ".",
+      },
+    });
+    expect(fromFile.isError).not.toBe(true);
+    expect(fromFile.structuredContent).toMatchObject({
+      kind: "bank_import",
+      status: "pending",
+      total_cents: 1_250,
+      preview: {
+        profile: "generic",
+        parsed_count: 1,
+        duplicate_count: 0,
+        new_count: 1,
+        balance_check: "ok",
+        opening_cents: 0,
+        closing_cents: 1_250,
+        lines: [
+          {
+            date: "2026-04-01",
+            description: "Coffee",
+            amount_cents: 1_250,
+            duplicate: false,
+          },
+        ],
+      },
     });
 
     const categorised = await runTool(ctx, "categorise_transactions", {

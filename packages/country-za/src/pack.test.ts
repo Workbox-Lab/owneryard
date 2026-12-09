@@ -18,6 +18,15 @@ describe("ZA country pack", () => {
   it("leaves later pack methods for their own milestones", () => {
     expect(() => zaPack.returnDraft("VAT")).toThrow(/milestone/);
     expect(() => zaPack.deadlines({})).toThrow(/milestone/);
-    expect(() => zaPack.bankProfiles()).toThrow(/milestone/);
+  });
+
+  it("lists bank profile ids from the import data", () => {
+    expect(zaPack.bankProfiles().map((profile) => profile.id)).toEqual([
+      "fnb",
+      "standard_bank",
+      "absa",
+      "nedbank",
+      "capitec",
+    ]);
   });
 });
