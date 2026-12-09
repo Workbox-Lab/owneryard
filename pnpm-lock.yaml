@@ -235,6 +235,64 @@ importers:
         specifier: 5.1.2
         version: 5.1.2(@types/node@26.6.11)(vite@8.4.2(@types/node@26.6.11))
 
+  packages/core:
+    devDependencies:
+      '@eslint/js':
+        specifier: 10.0.1
+        version: 10.0.1(eslint@10.16.0)
+      '@types/node':
+        specifier: 26.6.11
+        version: 26.6.11
+      eslint:
+        specifier: 10.16.0
+        version: 10.16.0
+      eslint-config-prettier:
+        specifier: 10.2.0
+        version: 10.2.0(eslint@10.16.0)
+      typescript:
+        specifier: 6.0.3
+        version: 6.0.3
+      typescript-eslint:
+        specifier: 8.75.0
+        version: 8.75.0(eslint@10.16.0)(typescript@6.0.3)
+      vite:
+        specifier: 8.4.2
+        version: 8.4.2(@types/node@26.6.11)
+      vitest:
+        specifier: 5.1.2
+        version: 5.1.2(@types/node@26.6.11)(vite@8.4.2(@types/node@26.6.11))
+
+  packages/country-za:
+    dependencies:
+      '@tallyhand/core':
+        specifier: workspace:*
+        version: link:../core
+    devDependencies:
+      '@eslint/js':
+        specifier: 10.0.1
+        version: 10.0.1(eslint@10.16.0)
+      '@types/node':
+        specifier: 26.6.11
+        version: 26.6.11
+      eslint:
+        specifier: 10.16.0
+        version: 10.16.0
+      eslint-config-prettier:
+        specifier: 10.2.0
+        version: 10.2.0(eslint@10.16.0)
+      typescript:
+        specifier: 6.0.3
+        version: 6.0.3
+      typescript-eslint:
+        specifier: 8.75.0
+        version: 8.75.0(eslint@10.16.0)(typescript@6.0.3)
+      vite:
+        specifier: 8.4.2
+        version: 8.4.2(@types/node@26.6.11)
+      vitest:
+        specifier: 5.1.2
+        version: 5.1.2(@types/node@26.6.11)(vite@8.4.2(@types/node@26.6.11))
+
 packages:
 
   '@cacheable/memory@2.2.0':

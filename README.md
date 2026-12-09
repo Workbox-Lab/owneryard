@@ -10,8 +10,9 @@ Tallyhand is a working name. It lives in `PRODUCT_NAME` in
 [`packages/config`](packages/config). This repository is MIT. Bigcapital is a
 separate AGPL-3.0 service and is not included. See [NOTICE.md](NOTICE.md).
 
-This milestone is the monorepo scaffold: pnpm workspaces, Turborepo, TypeScript,
-eslint, Prettier, Vitest, and environment parsing. No ledger and no UI yet.
+`packages/core` keeps money as integer minor units and does not name a currency.
+Rand formatting, 15% VAT, tax codes, and SA invoice rules live in
+`packages/country-za`. No ledger and no UI yet.
 
 ## Prerequisites
 
