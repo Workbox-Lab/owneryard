@@ -392,4 +392,30 @@ describe("proposals", () => {
     );
     expect(chainValid(tampered)).toBe(false);
   });
+
+  it("lists and reads a proposal without committing it", async () => {
+    const ledger = committer();
+    const { book } = bookFor(ledger);
+    const created = await book.create({
+      businessId: BUSINESS,
+      caller: caller("staff"),
+      kind: "create_invoice",
+      input: { hours: "10" },
+      ledgerPayload: { reference: "draft" },
+      preview,
+      totalMinor: 100n,
+    });
+    const listed = book.list({
+      businessId: BUSINESS,
+      status: "pending",
+      kind: "create_invoice",
+      channel: "web",
+    });
+    expect(listed.map((item) => item.id)).toEqual([created.id]);
+    expect(book.list({ businessId: BUSINESS, kind: "record_expense" })).toEqual(
+      [],
+    );
+    expect(book.detail(created.id).preview).toEqual(preview);
+    expect(ledger.calls).toHaveLength(0);
+  });
 });

@@ -86,6 +86,21 @@ export type ProposalView = {
   childIds: readonly string[];
 };
 
+export type ProposalListItem = ProposalView & {
+  channel: string;
+};
+
+export type ProposalDetail = ProposalListItem & {
+  preview: Record<string, unknown>;
+};
+
+export type ProposalQuery = {
+  businessId: string;
+  status?: ProposalStatus;
+  kind?: string;
+  channel?: string;
+};
+
 export type ApproveResult =
   | {
       status: "committed";
@@ -466,6 +481,37 @@ export class ProposalBook {
 
   get(proposalId: string): ProposalView {
     return this.view(this.must(proposalId));
+  }
+
+  /** Proposals for one business. This does not commit anything. */
+  list(query: ProposalQuery): ProposalListItem[] {
+    return [...this.proposals.values()]
+      .filter((proposal) => proposal.businessId === query.businessId)
+      .filter(
+        (proposal) =>
+          query.status === undefined || proposal.status === query.status,
+      )
+      .filter(
+        (proposal) => query.kind === undefined || proposal.kind === query.kind,
+      )
+      .filter(
+        (proposal) =>
+          query.channel === undefined || proposal.channel === query.channel,
+      )
+      .map((proposal) => this.listItem(proposal));
+  }
+
+  /** The stored preview, for a read tool. This does not commit anything. */
+  detail(proposalId: string): ProposalDetail {
+    const proposal = this.must(proposalId);
+    return {
+      ...this.listItem(proposal),
+      preview: proposal.preview,
+    };
+  }
+
+  private listItem(proposal: StoredProposal): ProposalListItem {
+    return { ...this.view(proposal), channel: proposal.channel };
   }
 
   private resource(proposal: StoredProposal): ApproveResource {

@@ -39,6 +39,9 @@ export {
   type CommitResult,
   type CreateProposal,
   type LedgerCommitter,
+  type ProposalListItem,
+  type ProposalDetail,
+  type ProposalQuery,
   type ProposalStatus,
   type ProposalView,
 } from "./proposals.js";

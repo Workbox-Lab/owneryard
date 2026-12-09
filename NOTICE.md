@@ -7,6 +7,10 @@ this repository, and its code is not modified here. Owneryard talks to
 Bigcapital only over HTTP, as an unmodified service. Do not copy Bigcapital
 source, forks, or excerpts into this repository.
 
+The MCP TypeScript SDK (`@modelcontextprotocol/server`,
+`@modelcontextprotocol/client`, and `@modelcontextprotocol/hono`) is Apache-2.0.
+It is a dependency. Its source is not copied into this repository.
+
 The Bigcapital HTTP adapter is generated from the OpenAPI schema at tag
 `v0.25.52` (`shared/sdk-ts/openapi.json`, 355 paths). That file is a schema, not
 Bigcapital source. The published images are pulled unmodified and pinned; the

@@ -18,7 +18,11 @@ from a country pack. A proposal stays pending until an authorized approval, and
 the audit log is a hash chain. `packages/ledger` is the ledger port: an
 in-memory adapter that stores integer minor units and takes its currency and tax
 rates from the caller. `packages/ledger-bigcapital` is an HTTP adapter for an
-unmodified Bigcapital server. There is no UI yet.
+unmodified Bigcapital server. `packages/mcp-server` registers the read-only MCP
+tools and filters them by role. `apps/mcp` hosts those tools over Streamable
+HTTP at `/mcp`, and it ships a stdio command named from `PRODUCT_NAME`. The
+stdio command uses the in-memory ledger. Set `LEDGER_CURRENCY` to a 3-letter
+code. There is no UI yet.
 
 ## Prerequisites
 
