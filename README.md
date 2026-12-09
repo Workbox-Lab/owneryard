@@ -15,7 +15,9 @@ Rand formatting, 15% VAT, tax codes, and SA invoice rules live in
 `packages/country-za`. `packages/db` stores those amounts as integer minor
 units. The schema does not name a currency or a tax code; a seed copies them
 from a country pack. A proposal stays pending until an authorized approval, and
-the audit log is a hash chain. No ledger adapter and no UI yet.
+the audit log is a hash chain. `packages/ledger` is the ledger port: an
+in-memory adapter that stores integer minor units and takes its currency and tax
+rates from the caller. There is no Bigcapital client and no UI yet.
 
 ## Prerequisites
 
