@@ -14,7 +14,7 @@ import { businesses } from "./identity.js";
 
 /**
  * Append-only. A Postgres trigger rejects UPDATE and DELETE.
- * `prev_hash` and `hash` are stored here; the chain itself is a later milestone.
+ * `prev_hash` and `hash` are the per-business chain. The trigger blocks changes.
  */
 export const auditEvents = pgTable(
   "audit_events",

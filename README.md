@@ -14,7 +14,8 @@ separate AGPL-3.0 service and is not included. See [NOTICE.md](NOTICE.md).
 Rand formatting, 15% VAT, tax codes, and SA invoice rules live in
 `packages/country-za`. `packages/db` stores those amounts as integer minor
 units. The schema does not name a currency or a tax code; a seed copies them
-from a country pack. No ledger and no UI yet.
+from a country pack. A proposal stays pending until an authorized approval, and
+the audit log is a hash chain. No ledger adapter and no UI yet.
 
 ## Prerequisites
 
