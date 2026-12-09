@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<!-- GitHub Pages deploys the site/ folder. -->
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{{PRODUCT_NAME}} — Workbox Lab</title>
+  <meta name="description" content="{{TAGLINE}} Open-source alternative to {{INSPIRED_BY}}.">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header class="top">
+    <a class="brand" href="{{PRODUCTS_INDEX_URL}}">Workbox Lab</a>
+    <nav>
+      <a href="{{REPO_URL}}">GitHub</a>
+      <a href="{{X_URL}}">X</a>
+      <a href="{{PRODUCTS_INDEX_URL}}">All products</a>
+    </nav>
+  </header>
+
+  <main>
+    <section class="hero">
+      <p class="eyebrow">Open-source alternative to {{INSPIRED_BY}}</p>
+      <h1>{{PRODUCT_NAME}}</h1>
+      <p class="tagline">{{TAGLINE}}</p>
+      <div class="actions">
+        <a class="btn btn-primary" href="{{REPO_URL}}">Star on GitHub</a>
+        <a class="btn btn-ghost" href="#install">Install</a>
+        <a class="stars" href="{{REPO_URL}}/stargazers" rel="noopener">
+          <img src="https://img.shields.io/github/stars/{{GITHUB_OWNER}}/{{PRODUCT_SLUG}}?style=social" alt="GitHub stars">
+        </a>
+      </div>
+    </section>
+
+    <section class="demo" aria-label="Demo">
+      <figure>
+        <img src="demo.gif" alt="{{PRODUCT_NAME}} demo">
+        <figcaption>Short demo of the headline task. Replace <code>site/demo.gif</code> before launch. Optional video: {{DEMO_VIDEO_URL}}</figcaption>
+      </figure>
+    </section>
+
+    <section id="install" class="install">
+      <h2>Install</h2>
+      <pre><code>{{INSTALL_COMMAND}}</code></pre>
+      <p>Runs on your own machine. No waitlist.</p>
+    </section>
+
+    <section class="signup-wrap">
+      <h2>Release notes</h2>
+      <p class="fine">Optional signup — this form is a placeholder and does not collect addresses yet. Wire it to a list later if you want one.</p>
+      <form class="signup" action="#" method="post">
+        <label for="email">Email</label>
+        <div class="row">
+          <input id="email" name="email" type="email" autocomplete="email" placeholder="you@example.com">
+          <button type="submit">Notify me</button>
+        </div>
+        <p class="form-note" hidden>This form is a placeholder and does not collect email yet.</p>
+      </form>
+    </section>
+  </main>
+
+  <footer>
+    <p>By <a href="{{PRODUCTS_INDEX_URL}}">Workbox Lab</a>, Cape Town.</p>
+    <p><a href="{{PRODUCTS_INDEX_URL}}">More open-source products</a> · <a href="{{X_URL}}">@workboxlab</a> · <a href="{{REPO_URL}}">Source</a></p>
+  </footer>
+
+  <script>
+    document.querySelector(".signup").addEventListener("submit", function (event) {
+      event.preventDefault();
+      var note = this.querySelector(".form-note");
+      if (note) note.hidden = false;
+    });
+  </script>
+</body>
+</html>

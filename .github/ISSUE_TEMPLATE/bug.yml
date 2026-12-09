@@ -1,0 +1,41 @@
+name: Bug report
+description: Tell us what went wrong
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: Thanks for the report. The more precisely we can reproduce it, the faster we can fix it.
+  - type: textarea
+    id: happened
+    attributes:
+      label: What happened?
+      description: What you saw, including any error text.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What did you expect?
+    validations:
+      required: true
+  - type: textarea
+    id: repro
+    attributes:
+      label: Steps to reproduce
+      description: A short numbered list someone else can follow.
+      placeholder: |
+        1.
+        2.
+        3.
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: Release tag, commit, or package version.
+  - type: textarea
+    id: env
+    attributes:
+      label: Environment
+      description: OS, runtime, browser, or anything else relevant.

@@ -1,0 +1,52 @@
+# Contributing to {{PRODUCT_NAME}}
+
+Thank you for helping. This project is maintained by [Workbox Lab]({{PRODUCTS_INDEX_URL}}). We want the path from "I noticed something" to a merged change to be short and clear.
+
+## Ground rules
+
+- Be kind. We follow the [Code of Conduct](CODE_OF_CONDUCT.md).
+- Keep changes focused. One problem per pull request.
+- Do not invent usage numbers, star counts or testimonials in docs or marketing text.
+- Do not use another company's trademark as a project, package or binary name.
+
+## Find something to do
+
+1. Search [open issues]({{REPO_URL}}/issues) before filing a new one.
+2. Look for labels `good first issue` and `help wanted`.
+3. Comment on the issue if you want to work on it, so nobody duplicates the effort.
+
+## Report a bug
+
+Use the Bug report template and include:
+
+- What you expected
+- What happened
+- Steps to reproduce
+- Version and environment
+
+## Propose a feature
+
+Use the Feature request template. Describe the job you are trying to get done, not only the implementation you have in mind. v0 stays narrow on purpose; we may defer ideas that do not serve the headline use case yet.
+
+## Pull requests
+
+1. Fork the repository and create a branch from `main`.
+2. Make your change. Add or update docs when behaviour changes.
+3. Make sure the CI workflow passes.
+4. Open a pull request with the template filled in.
+
+Maintainers will try to reply to issues and review pull requests quickly — often within a day or two of launch week, and reasonably fast after that.
+
+## Local development
+
+Replace this section with the real commands when the product exists. Until then:
+
+```bash
+git clone {{REPO_URL}}
+cd {{PRODUCT_SLUG}}
+# install and run — see README.md
+```
+
+## Licence
+
+By contributing, you agree that your work is licensed under the MIT Licence in [LICENSE](LICENSE).
