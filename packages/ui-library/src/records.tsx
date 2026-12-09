@@ -3,13 +3,13 @@ import { z } from "zod";
 
 import {
   LoadNotice,
+  useFormatCents,
   useLibraryHost,
   useLoaded,
   type AuditFilters,
   type ReturnKind,
   type ReturnPayload,
 } from "./host.js";
-import { formatCents } from "./money.js";
 import { useAction } from "./use-action.js";
 
 const CONFIDENCE_OK = 0.85;
@@ -181,6 +181,7 @@ function ReturnBody({
   draft: ReturnPayload;
 }) {
   const fire = useAction();
+  const format = useFormatCents();
   return (
     <>
       <h3>{title}</h3>
@@ -198,7 +199,7 @@ function ReturnBody({
           {draft.fields.map((field) => (
             <tr key={field.id}>
               <td>{field.id}</td>
-              <td>{formatCents(field.amount_cents)}</td>
+              <td>{format(field.amount_cents)}</td>
             </tr>
           ))}
         </tbody>

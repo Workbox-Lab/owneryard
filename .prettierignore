@@ -4,6 +4,7 @@ packages/ledger-bigcapital/src/generated
 dist
 coverage
 .turbo
+.next
 pnpm-lock.yaml
 site
 docs

@@ -4,6 +4,7 @@ import { createServer } from "node:net";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
+import { formatZaMoney } from "@tallyhand/country-za/display";
 import { chromium, type Browser } from "playwright-core";
 import { createServer as createViteServer, type ViteDevServer } from "vite";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -49,7 +50,12 @@ describe("gallery", () => {
       deviceScaleFactor: 1,
     });
     await page.goto(`http://127.0.0.1:${port}/`, { waitUntil: "networkidle" });
-    await page.getByText("R9,775.00").first().waitFor();
+    const expectedTotal = shown(formatZaMoney(977500n));
+    await page.waitForFunction((text) => {
+      const node = document.querySelector("[data-testid='proposal-total']");
+      const value = node?.textContent ?? "";
+      return value.replaceAll("\u00A0", " ").replaceAll("\u202F", " ") === text;
+    }, expectedTotal);
     await page.getByText("Check the tax invoice title.").waitFor();
     const shot = await page.screenshot({ fullPage: true });
     if (process.env.UPDATE_SNAPSHOTS === "1") {
@@ -68,7 +74,7 @@ describe("gallery", () => {
     const label = await last.innerText();
     expect(label).toContain("p_7Kq2");
     expect(label).not.toContain("977500");
-    expect(label).not.toContain("R9,775.00");
+    expect(shown(label)).not.toContain(expectedTotal);
     await page.close();
   }, 60_000);
 });
@@ -79,6 +85,10 @@ async function expectText(
 ): Promise<void> {
   const value = await locator.innerText();
   expect(value).toContain(text);
+}
+
+function shown(value: string): string {
+  return value.replaceAll("\u00A0", " ").replaceAll("\u202F", " ");
 }
 
 function chromePath(): string {

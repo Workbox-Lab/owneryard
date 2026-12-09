@@ -3,6 +3,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { createParser } from "@openuidev/react-lang";
+import { formatZaMoney } from "@tallyhand/country-za/display";
 import { describe, expect, it } from "vitest";
 
 import {
@@ -103,9 +104,12 @@ describe("tallyhandLibrary", () => {
 });
 
 describe("formatCents", () => {
-  it("uses the country pack's Rand display", () => {
-    expect(formatCents(977500)).toBe("R9,775.00");
-    expect(formatCents(1.5)).toBe("—");
+  it("uses the formatter the host was given", () => {
+    expect(formatCents(977500, formatZaMoney)).toBe(formatZaMoney(977500n));
+    expect(formatCents(977500, (minor) => `X${minor.toString()}`)).toBe(
+      "X977500",
+    );
+    expect(formatCents(1.5, formatZaMoney)).toBe("—");
   });
 });
 

@@ -1,4 +1,5 @@
-import { formatCents, isCentsKey, readCents } from "./money.js";
+import { useFormatCents } from "./host.js";
+import { isCentsKey, readCents } from "./money.js";
 
 export function readRows(value: unknown): readonly Record<string, unknown>[] {
   if (!Array.isArray(value)) {
@@ -11,6 +12,7 @@ export function readRows(value: unknown): readonly Record<string, unknown>[] {
 }
 
 export function PreviewBody({ preview }: { preview: Record<string, unknown> }) {
+  const format = useFormatCents();
   const lines = readRows(preview.lines);
   const facts = Object.entries(preview).filter(
     (entry): entry is [string, string | number | boolean] => {
@@ -32,7 +34,7 @@ export function PreviewBody({ preview }: { preview: Record<string, unknown> }) {
           {facts.map(([key, value]) => (
             <div key={key}>
               <dt>{labelOf(key)}</dt>
-              <dd>{displayFact(key, value)}</dd>
+              <dd>{displayFact(key, value, format)}</dd>
             </div>
           ))}
         </dl>
@@ -49,7 +51,7 @@ export function PreviewBody({ preview }: { preview: Record<string, unknown> }) {
             {lines.map((line, index) => (
               <tr key={index}>
                 <td>{lineText(line)}</td>
-                <td>{lineAmount(line)}</td>
+                <td>{lineAmount(line, format)}</td>
               </tr>
             ))}
           </tbody>
@@ -69,24 +71,31 @@ export function lineText(line: Record<string, unknown>): string {
   return "Line";
 }
 
-export function lineAmount(line: Record<string, unknown>): string {
+export function lineAmount(
+  line: Record<string, unknown>,
+  format: (cents: number) => string,
+): string {
   const total = readCents(line.total_cents);
   if (total !== undefined) {
-    return formatCents(total);
+    return format(total);
   }
   const amount = readCents(line.amount_cents);
   if (amount !== undefined) {
-    return formatCents(amount);
+    return format(amount);
   }
   return "—";
 }
 
-function displayFact(key: string, value: string | number | boolean): string {
+function displayFact(
+  key: string,
+  value: string | number | boolean,
+  format: (cents: number) => string,
+): string {
   if (typeof value === "boolean") {
     return value ? "Yes" : "No";
   }
   if (typeof value === "number" && isCentsKey(key)) {
-    return formatCents(value);
+    return format(value);
   }
   return String(value);
 }

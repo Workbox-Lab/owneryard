@@ -3,7 +3,8 @@ import type { CountryPack } from "@tallyhand/core";
 
 import { zaDeadlines } from "./deadlines.js";
 import { payrollReturn } from "./emp201.js";
-import { formatRand, parseRand, type MoneyFormat } from "./format.js";
+import { formatZaMoney } from "./display.js";
+import { parseRand } from "./format.js";
 import { INVOICE_RULES } from "./invoice-rules.js";
 import { TAX_CODES } from "./tax-codes.js";
 import { vatReturn } from "./vat201.js";
@@ -74,9 +75,7 @@ export const zaPack: CountryPack = {
     return zaDeadlines(business);
   },
   format: {
-    money(minor: bigint, style: MoneyFormat = "cldr") {
-      return formatRand(minor, style);
-    },
+    money: formatZaMoney,
     parseMoney(input: string) {
       return parseRand(input);
     },

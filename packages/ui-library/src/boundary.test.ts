@@ -23,6 +23,20 @@ describe("ui-library boundary", () => {
     }
     expect(hits).toEqual([]);
   });
+
+  it("does not call formatRand from the library", () => {
+    const hits: string[] = [];
+    for (const file of sourceFiles(root)) {
+      if (file.endsWith(".test.ts") || file.endsWith(".test.tsx")) {
+        continue;
+      }
+      const text = readFileSync(file, "utf8");
+      if (text.includes("formatRand") || text.includes("country-za/format")) {
+        hits.push(file);
+      }
+    }
+    expect(hits).toEqual([]);
+  });
 });
 
 function sourceFiles(directory: string): string[] {

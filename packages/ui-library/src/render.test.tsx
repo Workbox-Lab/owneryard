@@ -1,10 +1,16 @@
 import { Renderer } from "@openuidev/react-lang";
+import { formatZaMoney } from "@tallyhand/country-za/display";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { SCREEN_A } from "./examples.js";
 import { INVOICE_TOTAL_CENTS } from "./gallery-data.js";
+import {
+  defaultLibraryHost,
+  LibraryHostProvider,
+  type LibraryHost,
+} from "./host.js";
 import { tallyhandLibrary } from "./library.js";
 import { formatCents } from "./money.js";
 
@@ -54,11 +60,11 @@ describe("ProposalCard", () => {
         return Response.json(invoice);
       }),
     );
-    const container = await render(SCREEN_A, actions);
+    const container = await render(SCREEN_A, actions, zaHost);
     await act(async () => {
       await vi.waitFor(() => {
         expect(container.textContent).toContain(
-          formatCents(INVOICE_TOTAL_CENTS),
+          formatCents(INVOICE_TOTAL_CENTS, formatZaMoney),
         );
       });
     });
@@ -106,21 +112,47 @@ describe("ProposalCard", () => {
       "fetch",
       vi.fn(async () => new Response("no", { status: 404 })),
     );
-    const container = await render(SCREEN_A, []);
+    const container = await render(SCREEN_A, [], zaHost);
     await act(async () => {
       await vi.waitFor(() => {
         expect(container.textContent).toContain("could not be loaded");
       });
     });
     expect(container.textContent).not.toContain(
-      formatCents(INVOICE_TOTAL_CENTS),
+      formatCents(INVOICE_TOTAL_CENTS, formatZaMoney),
     );
     expect(container.querySelector("[data-action='approve']")).toBeNull();
+  });
+
+  it("changes the amount when the country pack changes", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => Response.json(invoice)),
+    );
+    const swapped: LibraryHost = {
+      ...defaultLibraryHost,
+      formatMoney: (minor) => `U+${minor.toString()}`,
+    };
+    const container = await render(SCREEN_A, [], swapped);
+    await act(async () => {
+      await vi.waitFor(() => {
+        expect(container.textContent).toContain(`U+${INVOICE_TOTAL_CENTS}`);
+      });
+    });
+    const text = (container.textContent ?? "")
+      .replaceAll("\u00A0", " ")
+      .replaceAll("\u202F", " ");
+    expect(text).not.toContain(
+      formatZaMoney(BigInt(INVOICE_TOTAL_CENTS))
+        .replaceAll("\u00A0", " ")
+        .replaceAll("\u202F", " "),
+    );
   });
 
   async function render(
     response: string,
     actions: Action[],
+    host: LibraryHost,
   ): Promise<HTMLDivElement> {
     const container = document.createElement("div");
     document.body.appendChild(container);
@@ -128,19 +160,26 @@ describe("ProposalCard", () => {
     roots.push(root);
     await act(async () => {
       root.render(
-        <Renderer
-          response={response}
-          library={tallyhandLibrary}
-          publishObservability={false}
-          onAction={(event) => {
-            actions.push({ type: event.type, params: event.params });
-          }}
-        />,
+        <LibraryHostProvider host={host}>
+          <Renderer
+            response={response}
+            library={tallyhandLibrary}
+            publishObservability={false}
+            onAction={(event) => {
+              actions.push({ type: event.type, params: event.params });
+            }}
+          />
+        </LibraryHostProvider>,
       );
     });
     return container;
   }
 });
+
+const zaHost: LibraryHost = {
+  ...defaultLibraryHost,
+  formatMoney: formatZaMoney,
+};
 
 function setInput(input: HTMLInputElement, value: string): void {
   const setter = Object.getOwnPropertyDescriptor(

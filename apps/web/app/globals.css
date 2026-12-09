@@ -1,0 +1,41 @@
+.shell {
+  width: min(960px, calc(100% - 32px));
+  margin: 0 auto;
+  padding: 24px 0 64px;
+}
+
+.shell-nav {
+  display: flex;
+  gap: 16px;
+  align-items: center;
+  margin-bottom: 24px;
+}
+
+.shell-nav a {
+  color: inherit;
+}
+
+.shell-nav button {
+  margin-left: auto;
+}
+
+.shell-form,
+.stack {
+  display: grid;
+  gap: 12px;
+}
+
+.shell-form textarea,
+.stack input,
+.stack select {
+  width: 100%;
+  font: inherit;
+  padding: 8px;
+  border: 1px solid #1c1915;
+  border-radius: 6px;
+  background: #fffdf8;
+}
+
+.notice {
+  color: #1f4b3a;
+}

@@ -42,8 +42,13 @@ creates a proposal. A live model probe runs only when a key is configured.
 `approve_proposal` and `reject_proposal` are not listed to models. `apps/mcp`
 hosts those tools over Streamable HTTP at `/mcp`, and it ships a stdio command
 named from `PRODUCT_NAME`. The stdio command uses the in-memory ledger. Set
-`LEDGER_CURRENCY` to a 3-letter code. The web shell is not in this tree yet. Run
-the component gallery with `pnpm --filter @tallyhand/ui-library gallery`.
+`LEDGER_CURRENCY` to a 3-letter code. Money on screen goes through the active
+country pack's formatter. `apps/web` is the shell: sign in with an email code,
+ask on the home page, approve in the inbox, and save the ledger, model routes,
+and team under Settings. `/api/mcp-proxy` only forwards read-only tools. The
+invoice-by-chat check uses a scripted model. Start it with `BETTER_AUTH_SECRET`
+set (at least 32 characters) and `pnpm --filter @tallyhand/web dev`. The
+component gallery is still `pnpm --filter @tallyhand/ui-library gallery`.
 
 ## Prerequisites
 

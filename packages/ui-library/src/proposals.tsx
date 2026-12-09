@@ -4,12 +4,13 @@ import { z } from "zod";
 
 import {
   LoadNotice,
+  useFormatCents,
   useLibraryHost,
   useLoaded,
   type ProposalPayload,
   type ProposalQuery,
 } from "./host.js";
-import { formatCents, readCents } from "./money.js";
+import { readCents } from "./money.js";
 import { lineAmount, lineText, PreviewBody, readRows } from "./preview.js";
 import { useAction } from "./use-action.js";
 
@@ -56,6 +57,7 @@ export const ProposalList = defineComponent({
   }),
   component: ({ props }) => {
     const host = useLibraryHost();
+    const format = useFormatCents();
     const query = proposalQuery(props);
     const key = `${query.status ?? ""}|${query.kind ?? ""}`;
     const state = useLoaded(key, host.peekProposals?.(query), () =>
@@ -82,7 +84,7 @@ export const ProposalList = defineComponent({
                 </span>
                 <span>
                   {item.total_cents !== undefined
-                    ? formatCents(item.total_cents)
+                    ? format(item.total_cents)
                     : "—"}
                 </span>
               </li>
@@ -240,6 +242,7 @@ export const ReviewTable = defineComponent({
   }),
   component: ({ props }) => {
     const host = useLibraryHost();
+    const format = useFormatCents();
     const fire = useAction();
     const state = useLoaded(
       props.proposal_id,
@@ -277,7 +280,7 @@ export const ReviewTable = defineComponent({
             {lines.map((line, index) => (
               <tr key={index}>
                 <td>{lineText(line)}</td>
-                <td>{lineAmount(line)}</td>
+                <td>{lineAmount(line, format)}</td>
                 <td>{confidenceLabel(line.confidence)}</td>
                 <td>
                   <button
@@ -334,6 +337,7 @@ function ProposalBody({
   proposal: ProposalPayload;
 }) {
   const fire = useAction();
+  const format = useFormatCents();
   const [reason, setReason] = useState("");
   const total = readCents(proposal.preview.total_cents) ?? proposal.total_cents;
   return (
@@ -345,7 +349,7 @@ function ProposalBody({
       </header>
       {total !== undefined ? (
         <p className="oy-total" data-testid="proposal-total">
-          {formatCents(total)}
+          {format(total)}
         </p>
       ) : null}
       <PreviewBody preview={proposal.preview} />

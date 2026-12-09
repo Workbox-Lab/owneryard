@@ -1,8 +1,8 @@
 import { defineComponent } from "@openuidev/react-lang";
 import { z } from "zod";
 
+import { useFormatCents } from "./host.js";
 import { Markdown } from "./markdown.js";
-import { formatCents } from "./money.js";
 import { Nodes } from "./nodes.js";
 import { useAction } from "./use-action.js";
 
@@ -54,18 +54,21 @@ export const Kpi = defineComponent({
       .describe("Percent change. Null when there is nothing to compare."),
     hint: z.string().nullable().optional(),
   }),
-  component: ({ props }) => (
-    <article className="oy-kpi">
-      <p className="oy-kicker">{props.label}</p>
-      <p className="oy-total">{formatMetric(props.value_cents)}</p>
-      {props.delta_pct !== undefined && props.delta_pct !== null ? (
-        <p className="oy-muted">{formatDelta(props.delta_pct)}</p>
-      ) : null}
-      {props.hint !== undefined && props.hint !== null ? (
-        <p className="oy-muted">{props.hint}</p>
-      ) : null}
-    </article>
-  ),
+  component: ({ props }) => {
+    const format = useFormatCents();
+    return (
+      <article className="oy-kpi">
+        <p className="oy-kicker">{props.label}</p>
+        <p className="oy-total">{formatMetric(props.value_cents, format)}</p>
+        {props.delta_pct !== undefined && props.delta_pct !== null ? (
+          <p className="oy-muted">{formatDelta(props.delta_pct)}</p>
+        ) : null}
+        {props.hint !== undefined && props.hint !== null ? (
+          <p className="oy-muted">{props.hint}</p>
+        ) : null}
+      </article>
+    );
+  },
 });
 
 export const KpiRow = defineComponent({
@@ -99,37 +102,42 @@ export const MoneyTable = defineComponent({
     rows: z.array(tableRow),
     total_row: tableRow.optional(),
   }),
-  component: ({ props }) => (
-    <table className="oy-table">
-      <thead>
-        <tr>
-          {props.columns.map((item) => (
-            <th key={item.key}>{item.label}</th>
-          ))}
-        </tr>
-      </thead>
-      <tbody>
-        {props.rows.map((row, index) => (
-          <tr key={index}>
-            {props.columns.map((item) => (
-              <td key={item.key}>{cellText(item.type, row[item.key])}</td>
-            ))}
-          </tr>
-        ))}
-      </tbody>
-      {props.total_row !== undefined ? (
-        <tfoot>
+  component: ({ props }) => {
+    const format = useFormatCents();
+    return (
+      <table className="oy-table">
+        <thead>
           <tr>
             {props.columns.map((item) => (
-              <td key={item.key}>
-                {cellText(item.type, props.total_row?.[item.key])}
-              </td>
+              <th key={item.key}>{item.label}</th>
             ))}
           </tr>
-        </tfoot>
-      ) : null}
-    </table>
-  ),
+        </thead>
+        <tbody>
+          {props.rows.map((row, index) => (
+            <tr key={index}>
+              {props.columns.map((item) => (
+                <td key={item.key}>
+                  {cellText(item.type, row[item.key], format)}
+                </td>
+              ))}
+            </tr>
+          ))}
+        </tbody>
+        {props.total_row !== undefined ? (
+          <tfoot>
+            <tr>
+              {props.columns.map((item) => (
+                <td key={item.key}>
+                  {cellText(item.type, props.total_row?.[item.key], format)}
+                </td>
+              ))}
+            </tr>
+          </tfoot>
+        ) : null}
+      </table>
+    );
+  },
 });
 
 export const FollowUps = defineComponent({
@@ -266,14 +274,17 @@ function toneClass(tone: Tone): string {
   }
 }
 
-function formatMetric(value: number | string | undefined): string {
+function formatMetric(
+  value: number | string | undefined,
+  format: (cents: number) => string,
+): string {
   if (value === undefined) {
     return "—";
   }
   if (typeof value === "string") {
     return value;
   }
-  return formatCents(value);
+  return format(value);
 }
 
 function formatDelta(value: number): string {
@@ -284,13 +295,14 @@ function formatDelta(value: number): string {
 function cellText(
   type: ColumnType,
   value: string | number | null | undefined,
+  format: (cents: number) => string,
 ): string {
   if (value === undefined || value === null) {
     return "—";
   }
   switch (type) {
     case "money":
-      return typeof value === "number" ? formatCents(value) : value;
+      return typeof value === "number" ? format(value) : value;
     case "pct":
       return typeof value === "number" ? `${value}%` : value;
     case "text":

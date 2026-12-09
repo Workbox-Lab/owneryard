@@ -9,6 +9,8 @@ export default tseslint.config(
       "**/node_modules/**",
       "coverage/**",
       ".turbo/**",
+      "**/.next/**",
+      "**/next-env.d.ts",
       "site/**",
       "**/src/generated/**",
     ],

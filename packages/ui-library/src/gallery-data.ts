@@ -1,3 +1,5 @@
+import { formatZaMoney } from "@tallyhand/country-za/display";
+
 import type {
   AuditEvent,
   AuditFilters,
@@ -207,6 +209,7 @@ export const galleryHost: LibraryHost = {
   peekAudit(filters) {
     return { events: events.filter((event) => auditMatches(event, filters)) };
   },
+  formatMoney: formatZaMoney,
 };
 
 function listed(query: ProposalQuery): ProposalListItem[] {

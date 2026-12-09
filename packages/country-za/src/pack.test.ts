@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 
+import { formatZaMoney } from "./display.js";
 import { zaPack } from "./pack.js";
 
 describe("ZA country pack", () => {
@@ -12,6 +13,7 @@ describe("ZA country pack", () => {
       "vat-output",
     );
     expect(zaPack.invoiceRules().length).toBeGreaterThan(0);
+    expect(zaPack.format.money).toBe(formatZaMoney);
     expect(zaPack.format.parseMoney("R 9 775,00")).toBe(977500n);
   });
 

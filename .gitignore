@@ -24,6 +24,8 @@ out/
 coverage/
 *.log
 .turbo/
+.next/
+next-env.d.ts
 *.tsbuildinfo
 
 # Secrets

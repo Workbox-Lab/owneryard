@@ -25,6 +25,9 @@ Gateway and Autofix are not used.
 Recharts is MIT. It is a dependency. Its source is not copied into this
 repository.
 
+better-auth is MIT. It is a dependency. Its source is not copied into this
+repository.
+
 The Bigcapital HTTP adapter is generated from the OpenAPI schema at tag
 `v0.25.52` (`shared/sdk-ts/openapi.json`, 355 paths). That file is a schema, not
 Bigcapital source. The published images are pulled unmodified and pinned; the

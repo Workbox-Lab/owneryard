@@ -17,7 +17,7 @@ import {
 } from "recharts";
 import { z } from "zod";
 
-import { formatCents } from "./money.js";
+import { useFormatCents } from "./host.js";
 
 const SERIES_COLOURS = ["#1f4b3a", "#c4552a", "#8a6a2f", "#3d5a80"] as const;
 
@@ -36,18 +36,22 @@ export const Chart = defineComponent({
     series: z.array(series),
     title: z.string().optional(),
   }),
-  component: ({ props }) => (
-    <figure className="oy-chart" aria-label={props.title ?? "Chart"}>
-      {props.title !== undefined ? (
-        <figcaption>{props.title}</figcaption>
-      ) : null}
-      <ChartBody
-        type={props.type}
-        labels={props.labels}
-        series={props.series}
-      />
-    </figure>
-  ),
+  component: ({ props }) => {
+    const format = useFormatCents();
+    return (
+      <figure className="oy-chart" aria-label={props.title ?? "Chart"}>
+        {props.title !== undefined ? (
+          <figcaption>{props.title}</figcaption>
+        ) : null}
+        <ChartBody
+          type={props.type}
+          labels={props.labels}
+          series={props.series}
+          format={format}
+        />
+      </figure>
+    );
+  },
 });
 
 type ChartType = "bar" | "line" | "area" | "pie";
@@ -57,23 +61,25 @@ function ChartBody({
   type,
   labels,
   series: seriesList,
+  format,
 }: {
   type: ChartType;
   labels: readonly string[];
   series: readonly Series[];
+  format: (cents: number) => string;
 }) {
   if (seriesList.length === 0 || labels.length === 0) {
     return <p className="oy-muted">No chart data.</p>;
   }
   switch (type) {
     case "bar":
-      return <Bars labels={labels} series={seriesList} />;
+      return <Bars labels={labels} series={seriesList} format={format} />;
     case "line":
-      return <Lines labels={labels} series={seriesList} />;
+      return <Lines labels={labels} series={seriesList} format={format} />;
     case "area":
-      return <Areas labels={labels} series={seriesList} />;
+      return <Areas labels={labels} series={seriesList} format={format} />;
     case "pie":
-      return <Slices labels={labels} series={seriesList} />;
+      return <Slices labels={labels} series={seriesList} format={format} />;
     default: {
       const unexpected: never = type;
       return <p className="oy-muted">{String(unexpected)}</p>;
@@ -84,13 +90,15 @@ function ChartBody({
 function Bars({
   labels,
   series: seriesList,
+  format,
 }: {
   labels: readonly string[];
   series: readonly Series[];
+  format: (cents: number) => string;
 }) {
   return (
     <BarChart width={640} height={280} data={chartRows(labels, seriesList)}>
-      {axes()}
+      {axes(format)}
       {seriesList.map((item, index) => (
         <Bar
           key={item.name}
@@ -106,13 +114,15 @@ function Bars({
 function Lines({
   labels,
   series: seriesList,
+  format,
 }: {
   labels: readonly string[];
   series: readonly Series[];
+  format: (cents: number) => string;
 }) {
   return (
     <LineChart width={640} height={280} data={chartRows(labels, seriesList)}>
-      {axes()}
+      {axes(format)}
       {seriesList.map((item, index) => (
         <Line
           key={item.name}
@@ -129,13 +139,15 @@ function Lines({
 function Areas({
   labels,
   series: seriesList,
+  format,
 }: {
   labels: readonly string[];
   series: readonly Series[];
+  format: (cents: number) => string;
 }) {
   return (
     <AreaChart width={640} height={280} data={chartRows(labels, seriesList)}>
-      {axes()}
+      {axes(format)}
       {seriesList.map((item, index) => (
         <Area
           key={item.name}
@@ -152,9 +164,11 @@ function Areas({
 function Slices({
   labels,
   series: seriesList,
+  format,
 }: {
   labels: readonly string[];
   series: readonly Series[];
+  format: (cents: number) => string;
 }) {
   const first = seriesList[0];
   const data = labels.map((label, index) => ({
@@ -174,19 +188,20 @@ function Slices({
           <Cell key={entry.name} fill={colour(index)} />
         ))}
       </Pie>
-      <Tooltip formatter={formatTick} />
+      <Tooltip formatter={(value) => formatTick(value, format)} />
       <Legend />
     </PieChart>
   );
 }
 
-function axes() {
+function axes(format: (cents: number) => string) {
+  const tick = (value: unknown) => formatTick(value, format);
   return (
     <>
       <CartesianGrid stroke="#e4ddd0" />
       <XAxis dataKey="label" />
-      <YAxis width={96} tickFormatter={formatTick} />
-      <Tooltip formatter={formatTick} />
+      <YAxis width={96} tickFormatter={tick} />
+      <Tooltip formatter={tick} />
       <Legend />
     </>
   );
@@ -206,7 +221,7 @@ function colour(index: number): string {
   return SERIES_COLOURS[index % SERIES_COLOURS.length] ?? "#1f4b3a";
 }
 
-function formatTick(value: unknown): string {
+function formatTick(value: unknown, format: (cents: number) => string): string {
   const cents = typeof value === "number" ? value : Number(value);
-  return formatCents(cents);
+  return format(cents);
 }

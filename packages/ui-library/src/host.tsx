@@ -7,6 +7,8 @@ import {
   type ReactNode,
 } from "react";
 
+import { decimalMinor, formatCents, type MoneyFormatter } from "./money.js";
+
 export type ProposalWarning = {
   message: string;
   code?: string;
@@ -101,6 +103,8 @@ export type LibraryHost = {
   getDocument(id: string): Promise<DocumentPayload>;
   getReturn(kind: ReturnKind, id: string): Promise<ReturnPayload>;
   getAudit(filters: AuditFilters): Promise<AuditPayload>;
+  /** The active country pack's money formatter. */
+  formatMoney: MoneyFormatter;
   peekProposal?(id: string): ProposalPayload | undefined;
   peekProposals?(query: ProposalQuery): ProposalListPayload | undefined;
   peekInvoice?(id: string): ProposalPayload | undefined;
@@ -123,6 +127,11 @@ export function LibraryHostProvider({
 
 export function useLibraryHost(): LibraryHost {
   return useContext(HostContext) ?? defaultLibraryHost;
+}
+
+export function useFormatCents(): (cents: number) => string {
+  const host = useLibraryHost();
+  return (cents: number) => formatCents(cents, host.formatMoney);
 }
 
 export type LoadState<T> =
@@ -240,6 +249,7 @@ export const defaultLibraryHost: LibraryHost = {
   async getAudit(filters) {
     return parseAudit(await readJson(await fetch(auditUrl(filters)), "Audit"));
   },
+  formatMoney: decimalMinor,
 };
 
 function proposalUrl(id: string): string {
