@@ -12,4 +12,5 @@ export {
   TAX_CODE_LIST,
   type TaxCode,
 } from "./tax-codes.js";
+export { reviewSlip, type SlipReview } from "./slip-rules.js";
 export { exclusiveLine, inclusiveVat } from "./vat.js";

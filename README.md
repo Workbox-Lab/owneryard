@@ -23,11 +23,16 @@ filters them by role. Write tools return proposals and do not post to the ledger
 until a person approves. `import_bank_csv` parses CSV and OFX in
 `packages/bank-import` and still only creates a proposal. Bank layouts,
 including the South African ones, are data, so another country can add profiles
-without rewriting the parser. `approve_proposal` and `reject_proposal` are not
-listed to models. `apps/mcp` hosts those tools over Streamable HTTP at `/mcp`,
-and it ships a stdio command named from `PRODUCT_NAME`. The stdio command uses
-the in-memory ledger. Set `LEDGER_CURRENCY` to a 3-letter code. There is no UI
-yet.
+without rewriting the parser. `packages/llm` sends chat, vision, and
+transcription through OpenAI-compatible, Anthropic, or Ollama routes. Model ids
+and keys stay in configuration. `packages/extract` turns a slip into structured
+fields and checks confidence and totals. VAT rates and the fuel zero-rating rule
+live in `packages/country-za`. `record_expense_from_slip` still only creates a
+proposal. A live model probe runs only when a key is configured.
+`approve_proposal` and `reject_proposal` are not listed to models. `apps/mcp`
+hosts those tools over Streamable HTTP at `/mcp`, and it ships a stdio command
+named from `PRODUCT_NAME`. The stdio command uses the in-memory ledger. Set
+`LEDGER_CURRENCY` to a 3-letter code. There is no UI yet.
 
 ## Prerequisites
 
