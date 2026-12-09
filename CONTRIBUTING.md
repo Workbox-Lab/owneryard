@@ -38,7 +38,7 @@ defer ideas that do not serve the headline use case yet.
 
 1. Fork the repository and create a branch from `main`.
 2. Make your change. Add or update docs when behaviour changes.
-3. Make sure the CI workflow passes.
+3. Run `pnpm check` and confirm it passes.
 4. Open a pull request with the template filled in.
 
 Maintainers will try to reply to issues and review pull requests quickly — often

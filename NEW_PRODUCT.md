@@ -63,11 +63,10 @@ When the `Workbox-Lab` org exists and Francois has asked you to publish:
    done
    ```
 
-4. Enable GitHub Pages via the `Deploy site` workflow (it publishes the
-   `site/` folder). Confirm `{{SITE_URL}}` matches the actual Pages URL.
+4. This repo does not use GitHub Actions. Do not add a Pages workflow.
+   Confirm `{{SITE_URL}}` only when a site is actually published some other way.
 5. Add a first release when v0 is actually runnable (`git tag v0.1.0` and
-   push the tag — only after approval). The Release workflow opens the
-   GitHub Release from the tag.
+   push the tag — only after approval). This repo has no Release workflow.
 
 ## 4. Add the product to the tracker and the index
 

@@ -15,7 +15,7 @@ eslint, Prettier, Vitest, and environment parsing. No ledger and no UI yet.
 
 ## Prerequisites
 
-- Node.js `>=26.14 <27` (CI uses 26.14.0)
+- Node.js `>=26.14 <27` (26.14.0)
 - pnpm 12.28.0 (`packageManager` in `package.json`)
 
 ## Scripts
@@ -28,5 +28,4 @@ pnpm check
 `pnpm check` runs lint, typecheck, unit tests, and build.
 
 On pnpm 12, `pnpm ci` is the package manager's clean frozen install. It does not
-run the checks. Continuous integration runs `pnpm ci`, then `pnpm check`, then
-gitleaks.
+run the checks. Run `pnpm check` locally before opening a pull request.
