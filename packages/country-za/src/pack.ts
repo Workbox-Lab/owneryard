@@ -1,29 +1,14 @@
 import { southAfricanProfiles } from "@tallyhand/bank-import";
-import type { CountryPack, ReturnKind } from "@tallyhand/core";
+import type { CountryPack } from "@tallyhand/core";
 
+import { zaDeadlines } from "./deadlines.js";
+import { payrollReturn } from "./emp201.js";
 import { formatRand, parseRand, type MoneyFormat } from "./format.js";
 import { INVOICE_RULES } from "./invoice-rules.js";
 import { TAX_CODES } from "./tax-codes.js";
+import { vatReturn } from "./vat201.js";
 
-/** Raised for pack methods that belong to a later milestone. */
-export class PackCapabilityError extends Error {
-  constructor(capability: string) {
-    super(`${capability} is not part of this milestone`);
-    this.name = "PackCapabilityError";
-  }
-}
-
-function notReady(kind: ReturnKind): never {
-  switch (kind) {
-    case "VAT":
-    case "PAYROLL":
-      throw new PackCapabilityError(kind);
-    default: {
-      const unexpected: never = kind;
-      throw new Error(`Unknown return kind: ${String(unexpected)}`);
-    }
-  }
-}
+export { PackCapabilityError } from "./capability.js";
 
 /** South Africa. Rand, 15% VAT, tax codes, and tax-invoice rules live here. */
 export const zaPack: CountryPack = {
@@ -74,12 +59,19 @@ export const zaPack: CountryPack = {
     return INVOICE_RULES;
   },
   returnDraft(kind) {
-    return notReady(kind);
+    switch (kind) {
+      case "VAT":
+        return vatReturn;
+      case "PAYROLL":
+        return payrollReturn;
+      default: {
+        const unexpected: never = kind;
+        throw new Error(`Unknown return kind: ${String(unexpected)}`);
+      }
+    }
   },
   deadlines(business) {
-    throw new PackCapabilityError(
-      `deadlines (${Object.keys(business).length} business fields)`,
-    );
+    return zaDeadlines(business);
   },
   format: {
     money(minor: bigint, style: MoneyFormat = "cldr") {

@@ -1,9 +1,9 @@
 import type { PackRule } from "@tallyhand/core";
 
 /** At or below this, no tax invoice is required. R50. */
-const NO_INVOICE_AT_OR_BELOW = 5_000n;
+export const NO_TAX_INVOICE_AT_OR_BELOW = 5_000n;
 /** Above this, a full tax invoice is required. R5 000. */
-const FULL_INVOICE_ABOVE = 500_000n;
+export const FULL_TAX_INVOICE_ABOVE = 500_000n;
 const ISSUE_WITHIN_DAYS = 21;
 
 export type SalesInvoiceDraft = {
@@ -86,18 +86,18 @@ function daysAfter(supply: string, invoice: string): number | null {
 }
 
 function needsFullInvoice(draft: SalesInvoiceDraft): boolean {
-  if (draft.totalMinor <= NO_INVOICE_AT_OR_BELOW) {
+  if (draft.totalMinor <= NO_TAX_INVOICE_AT_OR_BELOW) {
     return false;
   }
   if (draft.zeroRated) {
     return true;
   }
-  return draft.totalMinor > FULL_INVOICE_ABOVE;
+  return draft.totalMinor > FULL_TAX_INVOICE_ABOVE;
 }
 
 /** Checks from the SA tax-invoice rules. Amounts are minor units. */
 export function checkSalesInvoice(draft: SalesInvoiceDraft): InvoiceFinding[] {
-  if (draft.totalMinor <= NO_INVOICE_AT_OR_BELOW) {
+  if (draft.totalMinor <= NO_TAX_INVOICE_AT_OR_BELOW) {
     return [];
   }
 
@@ -138,7 +138,7 @@ export function checkSalesInvoice(draft: SalesInvoiceDraft): InvoiceFinding[] {
     }
     if (
       draft.recipientIsVendor &&
-      draft.totalMinor > FULL_INVOICE_ABOVE &&
+      draft.totalMinor > FULL_TAX_INVOICE_ABOVE &&
       !present(draft.recipientVatNumber)
     ) {
       findings.push({

@@ -15,9 +15,10 @@ describe("ZA country pack", () => {
     expect(zaPack.format.parseMoney("R 9 775,00")).toBe(977500n);
   });
 
-  it("leaves later pack methods for their own milestones", () => {
-    expect(() => zaPack.returnDraft("VAT")).toThrow(/milestone/);
-    expect(() => zaPack.deadlines({})).toThrow(/milestone/);
+  it("drafts VAT and payroll returns without filing them", () => {
+    expect(zaPack.returnDraft("VAT").kind).toBe("VAT");
+    expect(zaPack.returnDraft("PAYROLL").kind).toBe("PAYROLL");
+    expect(zaPack.deadlines({})).toEqual([]);
   });
 
   it("lists bank profile ids from the import data", () => {

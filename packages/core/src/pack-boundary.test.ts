@@ -14,6 +14,9 @@ const BANNED = [
   "SR-CAP",
   "15/115",
   "country-za",
+  "VAT201",
+  "EMP201",
+  "SARS",
 ];
 
 describe("country pack boundary", () => {
