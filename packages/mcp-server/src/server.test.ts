@@ -33,13 +33,13 @@ const READ_TOOLS = [
   "get_audit_log",
 ] as const;
 
-const WRITE_TOOLS = [
+const MODEL_WRITE_TOOLS = [
   "find_or_create_customer",
   "create_customer",
   "create_invoice",
   "send_invoice",
   "record_payment",
-  "upload_document",
+  "record_expense_from_slip",
   "record_expense",
   "import_bank_csv",
   "categorise_transactions",
@@ -47,9 +47,9 @@ const WRITE_TOOLS = [
   "mark_vat201_filed",
   "update_proposal",
   "add_note",
-  "approve_proposal",
-  "reject_proposal",
-];
+] as const;
+
+const HUMAN_TOOLS = ["approve_proposal", "reject_proposal"] as const;
 
 function caller(role: Caller["role"]): Caller {
   return { userId: role, role, channel: "mcp" };
@@ -215,7 +215,7 @@ function record(value: unknown): Record<string, unknown> {
 }
 
 describe("read tools", () => {
-  it("lists read tools for the role and hides write tools", async () => {
+  it("lists tools for the role and hides human approvals", async () => {
     const owner = await connect((await fixture("owner")).ctx);
     const staff = await connect((await fixture("staff")).ctx);
     const accountant = await connect((await fixture("accountant")).ctx);
@@ -224,12 +224,26 @@ describe("read tools", () => {
     const accountantNames = (await accountant.listTools()).tools.map(
       (tool) => tool.name,
     );
-    expect(new Set(ownerNames)).toEqual(new Set(READ_TOOLS));
-    expect(staffNames).not.toContain("get_audit_log");
-    expect(accountantNames).toContain("get_audit_log");
-    for (const name of WRITE_TOOLS) {
+    expect(new Set(ownerNames)).toEqual(
+      new Set([...READ_TOOLS, ...MODEL_WRITE_TOOLS]),
+    );
+    expect(new Set(accountantNames)).toEqual(
+      new Set([...READ_TOOLS, "add_note"]),
+    );
+    expect(new Set(staffNames)).toEqual(
+      new Set([
+        ...READ_TOOLS.filter((name) => name !== "get_audit_log"),
+        ...MODEL_WRITE_TOOLS.filter(
+          (name) => name !== "reconcile" && name !== "mark_vat201_filed",
+        ),
+      ]),
+    );
+    for (const name of HUMAN_TOOLS) {
       expect(ownerNames, name).not.toContain(name);
+      expect(staffNames, name).not.toContain(name);
+      expect(accountantNames, name).not.toContain(name);
     }
+    expect(ownerNames).not.toContain("upload_document");
     await owner.close();
     await staff.close();
     await accountant.close();

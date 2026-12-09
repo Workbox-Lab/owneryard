@@ -84,6 +84,7 @@ export type ProposalView = {
   committedLedgerRef: string | null;
   error: string | null;
   childIds: readonly string[];
+  expiresAt: string;
 };
 
 export type ProposalListItem = ProposalView & {
@@ -350,7 +351,11 @@ export class ProposalBook {
     return this.view(proposal);
   }
 
-  async reject(proposalId: string, caller: Caller): Promise<ProposalView> {
+  async reject(
+    proposalId: string,
+    caller: Caller,
+    reason?: string,
+  ): Promise<ProposalView> {
     const proposal = this.must(proposalId);
     this.markExpired(proposal);
     this.assertMutable(proposal, false);
@@ -369,6 +374,7 @@ export class ProposalBook {
     proposal.status = "rejected";
     await this.record(proposal, "proposal.rejected", caller, {
       kind: proposal.kind,
+      ...(reason === undefined || reason.length === 0 ? {} : { reason }),
     });
     for (const childId of proposal.childIds) {
       const child = this.must(childId);
@@ -680,6 +686,7 @@ export class ProposalBook {
       committedLedgerRef: proposal.committedLedgerRef,
       error: proposal.error,
       childIds: proposal.childIds,
+      expiresAt: proposal.expiresAt.toISOString(),
     };
   }
 }

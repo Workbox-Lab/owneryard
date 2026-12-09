@@ -26,6 +26,11 @@ export type ToolDefinition = {
   description: string;
   action: Action;
   input: z.ZodType;
+  readOnly: boolean;
+  /** Human approval tools stay callable, but they are not offered to models. */
+  listed: boolean;
+  /** `handler` tools authorize with the proposal in hand, not before it is loaded. */
+  gate: "before" | "handler";
   run: (ctx: CallerContext, args: unknown) => Promise<Record<string, unknown>>;
 };
 
@@ -442,19 +447,18 @@ export const tools: readonly ToolDefinition[] = [
   }),
 ];
 
-export function toolByName(name: string): ToolDefinition | undefined {
-  return tools.find((tool) => tool.name === name);
-}
-
 export function toolAllowed(ctx: CallerContext, action: Action): boolean {
   return authorize(ctx.caller, action).ok;
 }
 
-function defineTool<T>(definition: {
+export function defineTool<T>(definition: {
   name: string;
   description: string;
   action: Action;
   input: z.ZodType<T>;
+  readOnly?: boolean;
+  listed?: boolean;
+  gate?: "before" | "handler";
   run: (ctx: CallerContext, args: T) => Promise<Record<string, unknown>>;
 }): ToolDefinition {
   return {
@@ -462,6 +466,9 @@ function defineTool<T>(definition: {
     description: definition.description,
     action: definition.action,
     input: definition.input,
+    readOnly: definition.readOnly ?? true,
+    listed: definition.listed ?? true,
+    gate: definition.gate ?? "before",
     run: (ctx, args) => definition.run(ctx, definition.input.parse(args)),
   };
 }
@@ -522,7 +529,7 @@ function invoiceStatus(
   return "unpaid";
 }
 
-function matchScore(name: string, query: string): number {
+export function matchScore(name: string, query: string): number {
   const left = name.trim().toLowerCase();
   const right = query.trim().toLowerCase();
   if (left === right) {
@@ -537,7 +544,7 @@ function matchScore(name: string, query: string): number {
   return 0.3;
 }
 
-function businessDate(ctx: CallerContext): string {
+export function businessDate(ctx: CallerContext): string {
   const now = ctx.now?.() ?? new Date();
   return new Intl.DateTimeFormat("en-CA", {
     timeZone: ctx.profile.timezone,
@@ -548,6 +555,9 @@ function businessDate(ctx: CallerContext): string {
 }
 
 export function summarise(name: string, body: Record<string, unknown>): string {
+  if (typeof body.summary === "string") {
+    return body.summary;
+  }
   switch (name) {
     case "get_business_profile":
       return `Business ${String(body.name)}`;

@@ -28,6 +28,11 @@ export function previousPeriod(
   return { from: formatDay(previousStart), to: formatDay(previousEnd) };
 }
 
+export function addDays(value: string, days: number): string {
+  const start = parseDay(value);
+  return formatDay(new Date(start.getTime() + days * DAY_MS));
+}
+
 export function previousYear(
   from: string,
   to: string,

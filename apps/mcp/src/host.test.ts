@@ -102,7 +102,9 @@ describe("mcp host", () => {
     await client.connect(transport);
     const names = (await client.listTools()).tools.map((tool) => tool.name);
     expect(names).toContain("get_business_profile");
-    expect(names).not.toContain("create_invoice");
+    expect(names).toContain("create_invoice");
+    expect(names).not.toContain("approve_proposal");
+    expect(names).not.toContain("reject_proposal");
     const profile = await client.callTool({
       name: "get_business_profile",
       arguments: {},

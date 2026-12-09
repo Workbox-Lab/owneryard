@@ -4,7 +4,10 @@ import { McpServer } from "@modelcontextprotocol/server";
 
 import type { CallerContext } from "./context.js";
 import { fail, fromThrown, ok, type ToolCallResult } from "./result.js";
-import { summarise, toolAllowed, toolByName, tools } from "./tools.js";
+import { summarise, toolAllowed, tools as readTools } from "./tools.js";
+import { writeTools } from "./write-tools.js";
+
+const tools = [...readTools, ...writeTools];
 
 export type { BusinessProfile, CallerContext } from "./context.js";
 
@@ -18,7 +21,7 @@ export function buildServer(ctx: CallerContext): McpServer {
     { capabilities: { tools: {} } },
   );
   for (const tool of tools) {
-    if (!toolAllowed(ctx, tool.action)) {
+    if (!tool.listed || !toolAllowed(ctx, tool.action)) {
       continue;
     }
     server.registerTool(
@@ -26,7 +29,7 @@ export function buildServer(ctx: CallerContext): McpServer {
       {
         description: tool.description,
         inputSchema: tool.input,
-        annotations: { readOnlyHint: true },
+        annotations: { readOnlyHint: tool.readOnly },
       },
       async (args) => runTool(ctx, tool.name, args),
     );
@@ -34,17 +37,17 @@ export function buildServer(ctx: CallerContext): McpServer {
   return server;
 }
 
-/** Runs one read tool, including the role check. */
+/** Runs one tool. Listing a tool is not the only role check. */
 export async function runTool(
   ctx: CallerContext,
   name: string,
   args: unknown,
 ): Promise<ToolCallResult> {
-  const tool = toolByName(name);
+  const tool = tools.find((candidate) => candidate.name === name);
   if (tool === undefined) {
     return fail("NOT_FOUND", "Unknown tool");
   }
-  if (!authorize(ctx.caller, tool.action).ok) {
+  if (tool.gate === "before" && !authorize(ctx.caller, tool.action).ok) {
     return fail("FORBIDDEN", "Not allowed");
   }
   const parsed = tool.input.safeParse(args ?? {});
