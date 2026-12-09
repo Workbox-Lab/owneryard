@@ -10,6 +10,7 @@ export default tseslint.config(
       "coverage/**",
       ".turbo/**",
       "site/**",
+      "**/src/generated/**",
     ],
   },
   eslint.configs.recommended,

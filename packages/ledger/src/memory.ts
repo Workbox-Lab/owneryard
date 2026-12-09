@@ -146,6 +146,7 @@ class MemoryLedger implements LedgerAdapter {
       code,
       type: spec.type,
       currency: this.baseCurrency,
+      ...(spec.detailType !== undefined ? { detailType: spec.detailType } : {}),
     };
     this.accounts.set(account.id, account);
     this.accountsByCode.set(code, account.id);

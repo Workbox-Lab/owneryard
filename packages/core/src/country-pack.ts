@@ -17,6 +17,18 @@ export type TaxCodeDef = {
   returnField: string | null;
 };
 
+/**
+ * An account a country pack wants in the ledger. `detailType` is the ledger's
+ * own account-type key. The name and the key come from the pack.
+ */
+export type LedgerAccountDef = {
+  key: string;
+  name: string;
+  code: string;
+  type: "asset" | "liability" | "equity" | "income" | "expense";
+  detailType: string;
+};
+
 export type PackRule = {
   id: string;
   description: string;
@@ -46,6 +58,7 @@ export type CountryPack = {
   readonly currency: string;
   vatRates(): RateTable;
   taxCodes(): readonly TaxCodeDef[];
+  ledgerAccounts(): readonly LedgerAccountDef[];
   invoiceRules(): readonly PackRule[];
   returnDraft(kind: ReturnKind): ReturnDrafter;
   deadlines(business: Readonly<Record<string, unknown>>): readonly Deadline[];

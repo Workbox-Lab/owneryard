@@ -8,6 +8,9 @@ describe("ZA country pack", () => {
     expect(zaPack.currency).toBe("ZAR");
     expect(zaPack.vatRates().some((rate) => rate.rateBp === 1500)).toBe(true);
     expect(zaPack.taxCodes().map((code) => code.code)).toContain("IN-ZR");
+    expect(zaPack.ledgerAccounts().map((account) => account.key)).toContain(
+      "vat-output",
+    );
     expect(zaPack.invoiceRules().length).toBeGreaterThan(0);
     expect(zaPack.format.parseMoney("R 9 775,00")).toBe(977500n);
   });

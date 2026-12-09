@@ -1,0 +1,81 @@
+# Test harness only. Images are pinned. Bigcapital is not built or modified.
+name: owneryard-bigcapital
+
+services:
+  mysql:
+    image: mariadb:10.2
+    environment:
+      MYSQL_ROOT_PASSWORD: root
+      MYSQL_DATABASE: bigcapital_system
+      MYSQL_USER: bigcapital
+      MYSQL_PASSWORD: bigcapital
+    volumes:
+      - ./mariadb-grants.sql:/docker-entrypoint-initdb.d/01-grants.sql:ro
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "-uroot", "-proot"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+      start_period: 20s
+
+  redis:
+    image: redis:6.2.21
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  migrate:
+    image: bigcapitalhq/server:v0.25.52
+    entrypoint: ["sh", "-c"]
+    working_dir: /app/packages/server
+    command:
+      - node dist/cli.js system:migrate:latest && node dist/cli.js
+        tenants:migrate:latest
+    depends_on:
+      mysql:
+        condition: service_healthy
+    environment:
+      DB_HOST: mysql
+      DB_USER: bigcapital
+      DB_PASSWORD: bigcapital
+      DB_CHARSET: utf8
+      SYSTEM_DB_NAME: bigcapital_system
+      TENANT_DB_NAME_PERFIX: bigcapital_tenant_
+      APP_JWT_SECRET: owneryard-test-jwt-secret-not-a-credential
+
+  server:
+    image: bigcapitalhq/server:v0.25.52
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      redis:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:3000:3000"
+    environment:
+      DB_HOST: mysql
+      DB_USER: bigcapital
+      DB_PASSWORD: bigcapital
+      DB_CHARSET: utf8
+      SYSTEM_DB_NAME: bigcapital_system
+      TENANT_DB_NAME_PERFIX: bigcapital_tenant_
+      REDIS_HOST: redis
+      REDIS_PORT: "6379"
+      QUEUE_HOST: redis
+      QUEUE_PORT: "6379"
+      APP_JWT_SECRET: owneryard-test-jwt-secret-not-a-credential
+      BASE_URL: http://127.0.0.1:3000
+      SIGNUP_DISABLED: "false"
+      SIGNUP_EMAIL_CONFIRMATION: "false"
+      THROTTLE_GLOBAL_TTL: "60000"
+      THROTTLE_GLOBAL_LIMIT: "300"
+      THROTTLE_AUTH_TTL: "60000"
+      THROTTLE_AUTH_LIMIT: "30"
+      S3_REGION: us-east-1
+      S3_ACCESS_KEY_ID: bigcapital
+      S3_SECRET_ACCESS_KEY: bigcapital-secret
+      S3_ENDPOINT: http://minio:9000
+      S3_BUCKET: bigcapital
+      S3_FORCE_PATH_STYLE: "true"

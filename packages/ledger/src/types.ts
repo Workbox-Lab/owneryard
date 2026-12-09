@@ -19,6 +19,8 @@ export type Account = {
   code: string;
   type: AccountType;
   currency: string;
+  /** Ledger-specific account type key, when the ledger has one. */
+  detailType?: string;
 };
 
 export type AccountSpec = {
@@ -26,6 +28,8 @@ export type AccountSpec = {
   code: string;
   type: AccountType;
   currency: string;
+  /** Ledger-specific account type key, when the ledger has one. */
+  detailType?: string;
 };
 
 export type TaxDirection = "output" | "input";
@@ -140,6 +144,8 @@ export type ExpenseEntry = {
   description: string;
   amountMinor: bigint;
   taxRateId: string;
+  /** Account that receives the tax amount when the ledger has no tax field on the line. */
+  taxAccountId?: string;
 };
 
 export type NewExpense = {

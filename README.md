@@ -1,4 +1,4 @@
-# Tallyhand
+# Owneryard
 
 **Your books, by conversation.** Open-source AI bookkeeper for South African
 SMEs. Ask, review, approve. Web, WhatsApp, or any MCP agent.
@@ -6,7 +6,7 @@ SMEs. Ask, review, approve. Web, WhatsApp, or any MCP agent.
 An open, self-hostable alternative to QuickBooks and Xero for SA small
 businesses, built around approvals, VAT201 drafts and WhatsApp slips.
 
-Tallyhand is a working name. It lives in `PRODUCT_NAME` in
+Owneryard is the product name. It lives in `PRODUCT_NAME` in
 [`packages/config`](packages/config). This repository is MIT. Bigcapital is a
 separate AGPL-3.0 service and is not included. See [NOTICE.md](NOTICE.md).
 
@@ -17,7 +17,8 @@ units. The schema does not name a currency or a tax code; a seed copies them
 from a country pack. A proposal stays pending until an authorized approval, and
 the audit log is a hash chain. `packages/ledger` is the ledger port: an
 in-memory adapter that stores integer minor units and takes its currency and tax
-rates from the caller. There is no Bigcapital client and no UI yet.
+rates from the caller. `packages/ledger-bigcapital` is an HTTP adapter for an
+unmodified Bigcapital server. There is no UI yet.
 
 ## Prerequisites
 
@@ -32,6 +33,11 @@ pnpm check
 ```
 
 `pnpm check` runs lint, typecheck, unit tests, and build.
+
+The Bigcapital contract tests talk to a real server. Start the pinned stack with
+`docker compose -f packages/testing/compose.bigcapital.yml up -d` and leave
+`BIGCAPITAL_URL` unset to use `http://127.0.0.1:3000`. The image tag is pinned.
+It is never `latest`.
 
 On pnpm 12, `pnpm ci` is the package manager's clean frozen install. It does not
 run the checks. Run `pnpm check` locally before opening a pull request.

@@ -46,6 +46,7 @@ export type {
   BankProfile,
   CountryPack,
   Deadline,
+  LedgerAccountDef,
   PackRule,
   RateTable,
   ReturnDrafter,

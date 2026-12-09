@@ -1,4 +1,6 @@
 node_modules
+packages/ledger-bigcapital/openapi
+packages/ledger-bigcapital/src/generated
 dist
 coverage
 .turbo

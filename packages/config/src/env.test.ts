@@ -37,7 +37,7 @@ function validEnv(
 
 describe("PRODUCT_NAME", () => {
   it("is the working name", () => {
-    expect(PRODUCT_NAME).toBe("Tallyhand");
+    expect(PRODUCT_NAME).toBe("Owneryard");
   });
 });
 

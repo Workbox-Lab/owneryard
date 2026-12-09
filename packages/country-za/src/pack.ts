@@ -37,6 +37,38 @@ export const zaPack: CountryPack = {
   taxCodes() {
     return TAX_CODES;
   },
+  ledgerAccounts() {
+    return [
+      {
+        key: "vat-output",
+        name: "VAT Output (control)",
+        code: "2200",
+        type: "liability" as const,
+        detailType: "tax-payable",
+      },
+      {
+        key: "vat-input",
+        name: "VAT Input (control)",
+        code: "2210",
+        type: "expense" as const,
+        detailType: "expense",
+      },
+      {
+        key: "vat-input-capital",
+        name: "VAT Input – capital (control)",
+        code: "2220",
+        type: "expense" as const,
+        detailType: "expense",
+      },
+      {
+        key: "vat-payable",
+        name: "VAT Payable/Refundable",
+        code: "2230",
+        type: "liability" as const,
+        detailType: "tax-payable",
+      },
+    ];
+  },
   invoiceRules() {
     return INVOICE_RULES;
   },
