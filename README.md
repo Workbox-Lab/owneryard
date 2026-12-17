@@ -159,6 +159,10 @@ pulls its published images at `v0.25.52`. Owneryard does not include or modify
 Bigcapital's code. There is no Watchtower service in that file. See
 [NOTICE.md](NOTICE.md).
 
+`packages/ledger-beancount` is a file-only spike. It writes a plain `.beancount`
+file and is not connected to the desktop app. The parity note is
+[docs/ledger-beancount-spike.md](docs/ledger-beancount-spike.md).
+
 ## Security
 
 Report a vulnerability to team@workboxlab.com. Do not open a public issue for a
