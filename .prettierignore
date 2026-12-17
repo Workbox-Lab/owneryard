@@ -5,6 +5,8 @@ dist
 coverage
 .turbo
 .next
+apps/desktop/src-tauri/target
+apps/desktop/src-tauri/gen
 pnpm-lock.yaml
 site
 docs

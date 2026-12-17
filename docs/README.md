@@ -11,6 +11,7 @@ from them.
 - [Security and POPIA](security.md)
 - [FAQ](faq.md)
 - [Demo GIF script](demo-gifs.md)
+- [Desktop Connect spike](desktop-connect-spike.md)
 
 Launch drafts for Francois are in [launch](launch/checklist.md). They are not
 posted from this repository.

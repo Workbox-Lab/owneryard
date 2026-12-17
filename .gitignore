@@ -20,6 +20,8 @@ docker/bigcapital.env
 
 # Build output (regenerate these; do not commit)
 dist/
+apps/desktop/src-tauri/target/
+apps/desktop/src-tauri/gen/
 build/
 out/
 coverage/

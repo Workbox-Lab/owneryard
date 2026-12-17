@@ -42,6 +42,15 @@ handlers live in `packages/server-app`, and `apps/web` mounts them.
 version, and the API version. Money on the screens uses the country pack's
 formatter.
 
+The desktop shell is `apps/desktop` (Tauri and Vite). On first launch it asks
+you to connect to a server or to use this computer. Connect mode checks
+`GET /api/health` before it opens the sign-in page, then loads that server in
+the window. Native commands are granted only to that server's origin. When the
+server does not answer, the last read-only screens stay on screen and approve
+and propose stay off. Local mode, the keychain, and signing are later
+milestones. The choice of a remote page over a bundled UI is in
+[docs/desktop-connect-spike.md](docs/desktop-connect-spike.md).
+
 ## Docker quickstart
 
 Postgres 18.7, Redis 8, the web app, MCP, and the worker:

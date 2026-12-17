@@ -1,0 +1,71 @@
+:root {
+  color: #1c1917;
+  background: #faf7f2;
+  font-family: "Iowan Old Style", Palatino, Georgia, serif;
+}
+
+body {
+  margin: 0;
+}
+
+main {
+  max-width: 40rem;
+  margin: 0 auto;
+  padding: 2rem 1.25rem 3rem;
+}
+
+h1,
+h2 {
+  font-weight: 600;
+}
+
+.stack {
+  display: grid;
+  gap: 0.75rem;
+}
+
+label {
+  font-size: 0.9rem;
+}
+
+input,
+button {
+  font: inherit;
+}
+
+input {
+  padding: 0.45rem 0.55rem;
+  border: 1px solid #d6d3d1;
+  border-radius: 0.35rem;
+}
+
+button {
+  padding: 0.45rem 0.8rem;
+  border-radius: 0.35rem;
+  border: 1px solid #44403c;
+  background: #292524;
+  color: #faf7f2;
+}
+
+button:disabled {
+  opacity: 0.55;
+}
+
+.notice {
+  padding: 0.6rem 0.75rem;
+  background: #f5e6c8;
+  border-radius: 0.35rem;
+}
+
+.profile {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  align-items: center;
+}
+
+pre {
+  white-space: pre-wrap;
+  font-family: ui-monospace, monospace;
+  font-size: 0.85rem;
+}

@@ -13,6 +13,8 @@ export default tseslint.config(
       "**/next-env.d.ts",
       "site/**",
       "**/src/generated/**",
+      "**/target/**",
+      "apps/desktop/src-tauri/gen/**",
     ],
   },
   eslint.configs.recommended,

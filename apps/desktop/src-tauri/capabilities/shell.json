@@ -1,0 +1,13 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "shell",
+  "description": "Local shell only. Remote pages get no permissions from this file.",
+  "windows": ["main"],
+  "permissions": [
+    "core:window:allow-set-title",
+    "allow-check-health",
+    "allow-load-connection",
+    "allow-choose-local",
+    "allow-open-server"
+  ]
+}

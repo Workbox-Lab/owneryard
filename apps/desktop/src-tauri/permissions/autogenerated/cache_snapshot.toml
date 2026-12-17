@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-cache-snapshot"
+description = "Enables the cache_snapshot command without any pre-configured scope."
+commands.allow = ["cache_snapshot"]
+
+[[permission]]
+identifier = "deny-cache-snapshot"
+description = "Denies the cache_snapshot command without any pre-configured scope."
+commands.deny = ["cache_snapshot"]
