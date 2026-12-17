@@ -48,9 +48,12 @@ ask on the home page, approve in the inbox, and save the ledger, model routes,
 and team under Settings. `/api/mcp-proxy` only forwards read-only tools. The
 invoice-by-chat check uses a scripted model. Slip review, bank import review,
 VAT201, and EMP201 are pages in the same shell. An accountant sees reports and
-the audit log, and the approve buttons stay hidden. Start it with
-`BETTER_AUTH_SECRET` set (at least 32 characters) and
-`pnpm --filter @tallyhand/web dev`. The component gallery is still
+the audit log, and the approve buttons stay hidden. `apps/worker` runs the
+background jobs: media download, slip extraction, speech-to-text, bank-file
+parsing, proposal expiry, post-commit verification, and deadline reminders. A
+reminder is recorded and is not sent. Returns are not filed. The job tests do
+not need Redis. Start it with `BETTER_AUTH_SECRET` set (at least 32 characters)
+and `pnpm --filter @tallyhand/web dev`. The component gallery is still
 `pnpm --filter @tallyhand/ui-library gallery`.
 
 ## Prerequisites

@@ -18,3 +18,4 @@ minimumReleaseAgeExclude:
 allowBuilds:
   esbuild: true
   "@openuidev/lang-core": false
+  msgpackr-extract: false
