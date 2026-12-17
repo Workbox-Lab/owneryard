@@ -4,6 +4,7 @@ import { z } from "zod";
 
 import {
   LoadNotice,
+  useCanApprove,
   useFormatCents,
   useLibraryHost,
   useLoaded,
@@ -12,10 +13,11 @@ import {
 } from "./host.js";
 import { readCents } from "./money.js";
 import { lineAmount, lineText, PreviewBody, readRows } from "./preview.js";
+import {
+  BULK_APPROVE_MIN_CONFIDENCE,
+  bulkApproveBlocked,
+} from "./review-gate.js";
 import { useAction } from "./use-action.js";
-
-/** Below this, a review line blocks bulk approve. Matches the slip confidence floor. */
-const BULK_APPROVE_MIN_CONFIDENCE = 0.85;
 
 export const ProposalCard = defineComponent({
   name: "ProposalCard",
@@ -244,6 +246,7 @@ export const ReviewTable = defineComponent({
     const host = useLibraryHost();
     const format = useFormatCents();
     const fire = useAction();
+    const canApprove = useCanApprove();
     const state = useLoaded(
       props.proposal_id,
       host.peekProposal?.(props.proposal_id),
@@ -257,13 +260,7 @@ export const ReviewTable = defineComponent({
       );
     }
     const lines = readRows(state.data.preview.lines);
-    const blocked = lines.some((line) => {
-      const confidence = line.confidence;
-      return (
-        typeof confidence === "number" &&
-        confidence < BULK_APPROVE_MIN_CONFIDENCE
-      );
-    });
+    const blocked = bulkApproveBlocked(lines, state.data.warnings ?? []);
     return (
       <section className="oy-card" data-component="ReviewTable">
         <h3>Review {props.proposal_id}</h3>
@@ -283,47 +280,51 @@ export const ReviewTable = defineComponent({
                 <td>{lineAmount(line, format)}</td>
                 <td>{confidenceLabel(line.confidence)}</td>
                 <td>
-                  <button
-                    type="button"
-                    data-action="edit"
-                    onClick={() =>
-                      fire(
-                        "EditProposal",
-                        {
-                          proposalId: props.proposal_id,
-                          patch: { line_index: index },
-                        },
-                        "Fix line",
-                      )
-                    }
-                  >
-                    Fix
-                  </button>
+                  {canApprove ? (
+                    <button
+                      type="button"
+                      data-action="edit"
+                      onClick={() =>
+                        fire(
+                          "EditProposal",
+                          {
+                            proposalId: props.proposal_id,
+                            patch: { line_index: index },
+                          },
+                          "Fix line",
+                        )
+                      }
+                    >
+                      Fix
+                    </button>
+                  ) : null}
                 </td>
               </tr>
             ))}
           </tbody>
         </table>
-        {blocked ? (
+        {canApprove && blocked ? (
           <p className="oy-muted">
             Bulk approve is waiting on a line below{" "}
-            {BULK_APPROVE_MIN_CONFIDENCE} confidence.
+            {BULK_APPROVE_MIN_CONFIDENCE.toFixed(2)} confidence.
           </p>
         ) : null}
-        <button
-          type="button"
-          data-action="approve"
-          disabled={blocked}
-          onClick={() =>
-            fire(
-              "Approve",
-              { proposalId: props.proposal_id },
-              "Approve proposal",
-            )
-          }
-        >
-          Approve all
-        </button>
+        {canApprove ? (
+          <button
+            type="button"
+            data-action="approve"
+            disabled={blocked}
+            onClick={() =>
+              fire(
+                "Approve",
+                { proposalId: props.proposal_id },
+                "Approve proposal",
+              )
+            }
+          >
+            Approve all
+          </button>
+        ) : null}
       </section>
     );
   },
@@ -338,6 +339,7 @@ function ProposalBody({
 }) {
   const fire = useAction();
   const format = useFormatCents();
+  const canApprove = useCanApprove();
   const [reason, setReason] = useState("");
   const total = readCents(proposal.preview.total_cents) ?? proposal.total_cents;
   return (
@@ -366,52 +368,58 @@ function ProposalBody({
       {proposal.preview_hash !== undefined ? (
         <p className="oy-hash">Preview {proposal.preview_hash}</p>
       ) : null}
-      <div className="oy-actions">
-        <button
-          type="button"
-          className="oy-button-approve"
-          data-action="approve"
-          onClick={() =>
-            fire("Approve", { proposalId: id }, "Approve proposal")
-          }
-        >
-          Approve
-        </button>
-        <button
-          type="button"
-          data-action="edit"
-          onClick={() =>
-            fire("EditProposal", { proposalId: id, patch: {} }, "Edit proposal")
-          }
-        >
-          Edit
-        </button>
-        <label className="oy-field">
-          Reason
-          <input
-            name="reason"
-            value={reason}
-            onChange={(event) => setReason(event.target.value)}
-          />
-        </label>
-        <button
-          type="button"
-          className="oy-button-reject"
-          data-action="reject"
-          onClick={() => {
-            const params: { proposalId: string; reason?: string } = {
-              proposalId: id,
-            };
-            const trimmed = reason.trim();
-            if (trimmed.length > 0) {
-              params.reason = trimmed;
+      {canApprove ? (
+        <div className="oy-actions">
+          <button
+            type="button"
+            className="oy-button-approve"
+            data-action="approve"
+            onClick={() =>
+              fire("Approve", { proposalId: id }, "Approve proposal")
             }
-            fire("Reject", params, "Reject proposal");
-          }}
-        >
-          Reject
-        </button>
-      </div>
+          >
+            Approve
+          </button>
+          <button
+            type="button"
+            data-action="edit"
+            onClick={() =>
+              fire(
+                "EditProposal",
+                { proposalId: id, patch: {} },
+                "Edit proposal",
+              )
+            }
+          >
+            Edit
+          </button>
+          <label className="oy-field">
+            Reason
+            <input
+              name="reason"
+              value={reason}
+              onChange={(event) => setReason(event.target.value)}
+            />
+          </label>
+          <button
+            type="button"
+            className="oy-button-reject"
+            data-action="reject"
+            onClick={() => {
+              const params: { proposalId: string; reason?: string } = {
+                proposalId: id,
+              };
+              const trimmed = reason.trim();
+              if (trimmed.length > 0) {
+                params.reason = trimmed;
+              }
+              fire("Reject", params, "Reject proposal");
+            }}
+          >
+            Reject
+          </button>
+        </div>
+      ) : null}
     </>
   );
 }

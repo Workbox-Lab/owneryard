@@ -276,6 +276,9 @@ importers:
       '@tallyhand/agent':
         specifier: workspace:*
         version: link:../../packages/agent
+      '@tallyhand/bank-import':
+        specifier: workspace:*
+        version: link:../../packages/bank-import
       '@tallyhand/config':
         specifier: workspace:*
         version: link:../../packages/config

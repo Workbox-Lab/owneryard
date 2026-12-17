@@ -149,6 +149,66 @@ describe("ProposalCard", () => {
     );
   });
 
+  it("hides approve controls when the caller cannot approve", async () => {
+    const view = await render(
+      `root = Screen("Inbox", [card])\ncard = ProposalCard("p_7Kq2")`,
+      [],
+      {
+        ...zaHost,
+        canApprove: false,
+        peekProposal: () => invoice,
+      },
+    );
+    expect(view.querySelector("[data-action=approve]")).toBeNull();
+    expect(view.querySelector("[data-action=reject]")).toBeNull();
+    expect(view.querySelector("[data-testid=proposal-total]")).not.toBeNull();
+  });
+
+  it("bulk approves only at 0.90 with no warnings", async () => {
+    const high = await render(
+      `root = Screen("Bank", [review])\nreview = ReviewTable("p_high")`,
+      [],
+      reviewHost("p_high", [{ confidence: 0.9 }], []),
+    );
+    expect(
+      high.querySelector<HTMLButtonElement>("[data-action=approve]")?.disabled,
+    ).toBe(false);
+
+    const low = await render(
+      `root = Screen("Bank", [review])\nreview = ReviewTable("p_low")`,
+      [],
+      reviewHost("p_low", [{ confidence: 0.89 }], []),
+    );
+    expect(
+      low.querySelector<HTMLButtonElement>("[data-action=approve]")?.disabled,
+    ).toBe(true);
+    expect(low.textContent).toContain("0.90");
+
+    const missing = await render(
+      `root = Screen("Bank", [review])\nreview = ReviewTable("p_missing")`,
+      [],
+      reviewHost("p_missing", [{}], []),
+    );
+    expect(
+      missing.querySelector<HTMLButtonElement>("[data-action=approve]")
+        ?.disabled,
+    ).toBe(true);
+
+    const warned = await render(
+      `root = Screen("Bank", [review])\nreview = ReviewTable("p_warned")`,
+      [],
+      reviewHost(
+        "p_warned",
+        [{ confidence: 0.99 }],
+        [{ message: "Check the balance." }],
+      ),
+    );
+    expect(
+      warned.querySelector<HTMLButtonElement>("[data-action=approve]")
+        ?.disabled,
+    ).toBe(true);
+  });
+
   async function render(
     response: string,
     actions: Action[],
@@ -180,6 +240,34 @@ const zaHost: LibraryHost = {
   ...defaultLibraryHost,
   formatMoney: formatZaMoney,
 };
+
+function reviewHost(
+  id: string,
+  lines: { confidence?: number }[],
+  warnings: { message: string }[],
+): LibraryHost {
+  return {
+    ...zaHost,
+    peekProposal: (proposalId) =>
+      proposalId === id
+        ? {
+            proposal_id: id,
+            kind: "bank_import",
+            status: "pending",
+            warnings,
+            preview: {
+              lines: lines.map((line) => ({
+                description: "Line",
+                amount_cents: 100,
+                ...(line.confidence !== undefined
+                  ? { confidence: line.confidence }
+                  : {}),
+              })),
+            },
+          }
+        : undefined,
+  };
+}
 
 function setInput(input: HTMLInputElement, value: string): void {
   const setter = Object.getOwnPropertyDescriptor(

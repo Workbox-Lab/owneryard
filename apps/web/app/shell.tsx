@@ -13,18 +13,23 @@ import { useEffect, useState } from "react";
 
 import { formatMoney } from "../src/format-money";
 
-const host: LibraryHost = {
-  ...defaultLibraryHost,
-  formatMoney,
-};
-
 export function ShellNav({ productName }: { productName: string }) {
   const router = useRouter();
+  const [hydrated, setHydrated] = useState(false);
+  useEffect(() => {
+    setHydrated(true);
+  }, []);
   return (
-    <nav className="shell-nav">
+    <nav className="shell-nav" data-hydrated={hydrated ? "yes" : "no"}>
       <strong>{productName}</strong>
       <Link href="/">Chat</Link>
       <Link href="/inbox">Inbox</Link>
+      <Link href="/slips">Slips</Link>
+      <Link href="/bank">Bank</Link>
+      <Link href="/returns/vat201">VAT201</Link>
+      <Link href="/returns/emp201">EMP201</Link>
+      <Link href="/reports">Reports</Link>
+      <Link href="/audit">Audit</Link>
       <Link href="/settings">Settings</Link>
       <button
         type="button"
@@ -51,13 +56,44 @@ export function useSignedIn(): "unknown" | "in" | "out" {
   return state;
 }
 
+export function useCaller(): {
+  signedIn: "unknown" | "in" | "out";
+  canApprove: boolean;
+} {
+  const [signedIn, setSignedIn] = useState<"unknown" | "in" | "out">("unknown");
+  const [canApprove, setCanApprove] = useState(true);
+  useEffect(() => {
+    void fetch("/api/session")
+      .then(async (response) => {
+        if (!response.ok) {
+          setSignedIn("out");
+          return;
+        }
+        const body = (await response.json()) as { role?: string };
+        setSignedIn("in");
+        setCanApprove(body.role !== "accountant");
+      })
+      .catch(() => {
+        setSignedIn("out");
+      });
+  }, []);
+  return { signedIn, canApprove };
+}
+
 export function ScreenView({
   response,
   onAction,
+  canApprove = true,
 }: {
   response: string;
   onAction: (event: { type: string; params: Record<string, unknown> }) => void;
+  canApprove?: boolean;
 }) {
+  const host: LibraryHost = {
+    ...defaultLibraryHost,
+    formatMoney,
+    canApprove,
+  };
   return (
     <LibraryHostProvider host={host}>
       <Renderer

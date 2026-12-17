@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useState } from "react";
 
 import { useSignedIn } from "../shell";
 
@@ -58,8 +58,7 @@ export default function SettingsPage() {
     }
   }, [signedIn, router]);
 
-  async function save(event: FormEvent): Promise<void> {
-    event.preventDefault();
+  async function save(): Promise<void> {
     const response = await fetch("/api/settings", {
       method: "PUT",
       headers: { "content-type": "application/json" },
@@ -92,7 +91,8 @@ export default function SettingsPage() {
       <form
         className="stack"
         onSubmit={(event) => {
-          void save(event);
+          event.preventDefault();
+          void save();
         }}
       >
         <h2>Ledger</h2>
@@ -163,7 +163,14 @@ export default function SettingsPage() {
         >
           Add member
         </button>
-        <button type="submit">Save</button>
+        <button
+          type="button"
+          onClick={() => {
+            void save();
+          }}
+        >
+          Save
+        </button>
       </form>
       {notice.length > 0 ? <p className="notice">{notice}</p> : null}
     </main>

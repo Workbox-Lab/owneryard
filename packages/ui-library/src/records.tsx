@@ -10,9 +10,8 @@ import {
   type ReturnKind,
   type ReturnPayload,
 } from "./host.js";
+import { EXTRACTION_MIN_CONFIDENCE } from "./review-gate.js";
 import { useAction } from "./use-action.js";
-
-const CONFIDENCE_OK = 0.85;
 
 export const SlipViewer = defineComponent({
   name: "SlipViewer",
@@ -283,7 +282,7 @@ function badgeClass(confidence: number | undefined): string {
   if (confidence === undefined) {
     return "oy-badge";
   }
-  return confidence >= CONFIDENCE_OK
+  return confidence >= EXTRACTION_MIN_CONFIDENCE
     ? "oy-badge oy-badge-ok"
     : "oy-badge oy-badge-check";
 }
@@ -292,5 +291,5 @@ function badgeText(confidence: number | undefined): string {
   if (confidence === undefined) {
     return "No score";
   }
-  return confidence >= CONFIDENCE_OK ? "OK" : "Check";
+  return confidence >= EXTRACTION_MIN_CONFIDENCE ? "OK" : "Check";
 }

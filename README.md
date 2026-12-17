@@ -46,9 +46,12 @@ named from `PRODUCT_NAME`. The stdio command uses the in-memory ledger. Set
 country pack's formatter. `apps/web` is the shell: sign in with an email code,
 ask on the home page, approve in the inbox, and save the ledger, model routes,
 and team under Settings. `/api/mcp-proxy` only forwards read-only tools. The
-invoice-by-chat check uses a scripted model. Start it with `BETTER_AUTH_SECRET`
-set (at least 32 characters) and `pnpm --filter @tallyhand/web dev`. The
-component gallery is still `pnpm --filter @tallyhand/ui-library gallery`.
+invoice-by-chat check uses a scripted model. Slip review, bank import review,
+VAT201, and EMP201 are pages in the same shell. An accountant sees reports and
+the audit log, and the approve buttons stay hidden. Start it with
+`BETTER_AUTH_SECRET` set (at least 32 characters) and
+`pnpm --filter @tallyhand/web dev`. The component gallery is still
+`pnpm --filter @tallyhand/ui-library gallery`.
 
 ## Prerequisites
 

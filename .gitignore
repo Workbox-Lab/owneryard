@@ -26,6 +26,7 @@ coverage/
 .turbo/
 .next/
 next-env.d.ts
+apps/web/AGENTS.md
 *.tsbuildinfo
 
 # Secrets

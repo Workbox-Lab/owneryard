@@ -3,7 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 
-import { runCardAction, ScreenView, useSignedIn } from "../shell";
+import { runCardAction, ScreenView, useCaller } from "../shell";
 
 type Listed = {
   proposal_id: string;
@@ -13,7 +13,7 @@ type Listed = {
 
 /** Approvals inbox. Cards load their totals from the server. */
 export default function InboxPage() {
-  const signedIn = useSignedIn();
+  const { signedIn, canApprove } = useCaller();
   const router = useRouter();
   const [lang, setLang] = useState("");
   const [notice, setNotice] = useState("");
@@ -57,6 +57,7 @@ export default function InboxPage() {
       {lang.length > 0 ? (
         <ScreenView
           response={lang}
+          canApprove={canApprove}
           onAction={(event) => {
             void runCardAction(event).then((next) => {
               setNotice(next.length > 0 ? next : "Updated");

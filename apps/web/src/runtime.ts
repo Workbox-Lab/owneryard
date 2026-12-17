@@ -5,6 +5,7 @@ import {
   StreamableHTTPClientTransport,
 } from "@modelcontextprotocol/client";
 import { createMcpHandler } from "@modelcontextprotocol/server";
+import { southAfricanProfiles } from "@tallyhand/bank-import";
 import { PRODUCT_NAME } from "@tallyhand/config/product";
 import {
   MemoryAuditLog,
@@ -23,6 +24,7 @@ import { organization } from "better-auth/plugins/organization";
 import { activePack } from "./active-pack";
 import { invoiceCommitter } from "./commit";
 import { formatMoney } from "./format-money";
+import type { StoredReturn, StoredSlip } from "./stores";
 
 const DEMO_CUSTOMER = "Acme (Pty) Ltd";
 
@@ -58,6 +60,11 @@ export type SessionUser = {
   email: string;
 };
 
+export type WebBooks = {
+  expenseAccountId: string;
+  bankAccountId: string;
+};
+
 export type WebApp = {
   baseURL: string;
   auth: ReturnType<typeof createAuth>;
@@ -67,6 +74,9 @@ export type WebApp = {
   client: Client;
   settings: SettingsState;
   formatMoney: (minor: bigint) => string;
+  documents: Map<string, StoredSlip>;
+  returns: Map<string, StoredReturn>;
+  books: WebBooks;
 };
 
 export type WebOptions = {
@@ -123,6 +133,19 @@ export async function createWebApp(options: WebOptions): Promise<WebApp> {
     });
   }
   await ledger.createCustomer({ name: DEMO_CUSTOMER }, "seed-customer");
+  const expenseAccount = await ledger.ensureAccount({
+    name: "Expenses",
+    code: "5000",
+    type: "expense",
+    currency: activePack.currency,
+  });
+  const bankAccount = await ledger.ensureAccount({
+    name: "Bank",
+    code: "1000",
+    type: "asset",
+    currency: activePack.currency,
+  });
+  const documents = new Map<string, StoredSlip>();
   const audit = new MemoryAuditLog();
   const ctx: CallerContext = {
     caller: { userId: "pending", role: "owner", channel: "web" },
@@ -137,7 +160,7 @@ export async function createWebApp(options: WebOptions): Promise<WebApp> {
     ledger,
     pack: activePack,
     proposals: new ProposalBook({
-      committer: invoiceCommitter(ledger, activePack),
+      committer: invoiceCommitter(ledger, activePack, documents),
       audit,
       policy: () => ({
         writesPaused: false,
@@ -146,6 +169,7 @@ export async function createWebApp(options: WebOptions): Promise<WebApp> {
       }),
     }),
     audit,
+    bankProfiles: southAfricanProfiles,
   };
   const handler = createMcpHandler(() => buildServer(ctx));
   const client = new Client({ name: PRODUCT_NAME, version: "0.0.0" });
@@ -171,6 +195,12 @@ export async function createWebApp(options: WebOptions): Promise<WebApp> {
       team: [],
     },
     formatMoney,
+    documents,
+    returns: new Map(),
+    books: {
+      expenseAccountId: expenseAccount.id,
+      bankAccountId: bankAccount.id,
+    },
   };
 }
 
@@ -217,8 +247,14 @@ export async function readSession(
   return { id: user.id, email: user.email };
 }
 
-/** The first person to sign in is the owner. Later members come from Settings. */
+/**
+ * The first person to sign in is the owner. A member already on the team
+ * keeps the role from Settings.
+ */
 export function ensureOwner(app: WebApp, user: SessionUser): void {
+  if (app.settings.team.some((member) => member.email === user.email)) {
+    return;
+  }
   if (app.settings.team.some((member) => member.role === "owner")) {
     return;
   }

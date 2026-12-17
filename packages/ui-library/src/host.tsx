@@ -105,6 +105,11 @@ export type LibraryHost = {
   getAudit(filters: AuditFilters): Promise<AuditPayload>;
   /** The active country pack's money formatter. */
   formatMoney: MoneyFormatter;
+  /**
+   * When false, approve, reject, edit, and bulk approve are not rendered.
+   * Omitted means the caller may approve.
+   */
+  canApprove?: boolean;
   peekProposal?(id: string): ProposalPayload | undefined;
   peekProposals?(query: ProposalQuery): ProposalListPayload | undefined;
   peekInvoice?(id: string): ProposalPayload | undefined;
@@ -127,6 +132,11 @@ export function LibraryHostProvider({
 
 export function useLibraryHost(): LibraryHost {
   return useContext(HostContext) ?? defaultLibraryHost;
+}
+
+/** False only for a caller who must not approve, such as an accountant. */
+export function useCanApprove(): boolean {
+  return useLibraryHost().canApprove !== false;
 }
 
 export function useFormatCents(): (cents: number) => string {

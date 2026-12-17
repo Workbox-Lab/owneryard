@@ -22,3 +22,8 @@ export {
 } from "./host.js";
 export { tallyhandLibrary } from "./library.js";
 export { formatCents } from "./money.js";
+export {
+  BULK_APPROVE_MIN_CONFIDENCE,
+  bulkApproveBlocked,
+  EXTRACTION_MIN_CONFIDENCE,
+} from "./review-gate.js";
