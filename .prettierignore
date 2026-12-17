@@ -13,3 +13,4 @@ NEW_PRODUCT.md
 labels.json
 .github/ISSUE_TEMPLATE
 .github/PULL_REQUEST_TEMPLATE.md
+packages/mcp-server/src/ui-resources/proposal-card.html

@@ -21,6 +21,7 @@
     "gallery": "vite"
   },
   "dependencies": {
+    "@modelcontextprotocol/ext-apps": "2.0.4",
     "@openuidev/react-lang": "1.3.0",
     "@tallyhand/config": "workspace:*",
     "@tallyhand/country-za": "workspace:*",

@@ -3,6 +3,7 @@ import { authorize } from "@tallyhand/core";
 import { McpServer } from "@modelcontextprotocol/server";
 
 import type { CallerContext } from "./context.js";
+import { proposalCardMeta, registerProposalCard } from "./proposal-card.js";
 import { fail, fromThrown, ok, type ToolCallResult } from "./result.js";
 import { summarise, toolAllowed, tools as readTools } from "./tools.js";
 import { writeTools } from "./write-tools.js";
@@ -30,10 +31,20 @@ export function buildServer(ctx: CallerContext): McpServer {
         description: tool.description,
         inputSchema: tool.input,
         annotations: { readOnlyHint: tool.readOnly },
+        ...(tool.name === "create_invoice"
+          ? { _meta: proposalCardMeta() }
+          : {}),
       },
-      async (args) => runTool(ctx, tool.name, args),
+      async (args) => {
+        const result = await runTool(ctx, tool.name, args);
+        if (tool.name !== "create_invoice" || result.isError === true) {
+          return result;
+        }
+        return { ...result, _meta: proposalCardMeta() };
+      },
     );
   }
+  registerProposalCard(server);
   return server;
 }
 

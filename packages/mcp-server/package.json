@@ -16,9 +16,10 @@
     "lint": "eslint .",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "test": "vitest run",
-    "build": "tsc -p tsconfig.build.json"
+    "build": "tsc -p tsconfig.build.json && mkdir -p dist/ui-resources && cp src/ui-resources/proposal-card.html dist/ui-resources/proposal-card.html"
   },
   "dependencies": {
+    "@modelcontextprotocol/ext-apps": "2.0.4",
     "@modelcontextprotocol/server": "2.5.0",
     "@tallyhand/bank-import": "workspace:*",
     "@tallyhand/config": "workspace:*",

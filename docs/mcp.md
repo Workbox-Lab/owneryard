@@ -73,8 +73,18 @@ URL, for example `https://books.example.co.za/mcp`. Access tokens are issued
 for that audience.
 
 `approve_proposal` is absent from the external tool list until Settings sets
-agent approval to elicitation or an MCP app. The default is out of band, which
-means approval stays in the web app.
+agent approval to elicitation or an MCP app. The modes are `out_of_band`,
+`elicitation`, and `mcp_app`. The default is out of band, which means approval
+stays in the web app.
+
+## Proposal card
+
+`create_invoice` results set `_meta.ui.resourceUri` to
+`ui://tallyhand/proposal-card`. That resource is one HTML file with MIME type
+`text/html;profile=mcp-app`. It renders the same ProposalCard as the web app.
+Money on the card uses the host country pack's formatter. Approve asks the
+host to call `approve_proposal` with the proposal id and the preview hash. The
+button does not write the ledger.
 
 ## ChatGPT and Claude on the web
 

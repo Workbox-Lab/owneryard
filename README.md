@@ -155,7 +155,8 @@ has to create those labels.
   that code is written.
 - Bank feeds, payroll calculation, and SARS submission, on the hosted edition,
   after the open questions in the build plan are answered.
-- An MCP Apps proposal card. Not in this release.
+- The MCP Apps proposal card is `ui://tallyhand/proposal-card`. Approve on that
+  card asks the host to call `approve_proposal`.
 - A desktop app that reuses this web UI, in Connect and Local modes. Not in this
   release.
 
