@@ -56,7 +56,12 @@ not need Redis. `apps/whatsapp` checks the webhook signature, keeps one copy of
 each message id, and links a number when the code arrives from that number. An
 unknown number gets one fixed reply. Status events store the pricing category
 and type. Replies are recorded from fixtures. Nothing is sent to a network.
-Start it with `BETTER_AUTH_SECRET` set (at least 32 characters) and
+`packages/wa-cards` renders a proposal card and an edit list from those
+fixtures. An owner tap commits. A staff tap over the limit, and an amount over
+the WhatsApp maximum, say to review on the web. A voice note uses a fake
+transcript. Outside the 24-hour window only a template send is kept. Card state
+is stored in Postgres. The template registry is JSON and is not submitted. Start
+the web app with `BETTER_AUTH_SECRET` set (at least 32 characters) and
 `pnpm --filter @tallyhand/web dev`. The component gallery is still
 `pnpm --filter @tallyhand/ui-library gallery`.
 

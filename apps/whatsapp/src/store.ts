@@ -23,6 +23,8 @@ const MAX_ATTEMPTS = 5;
 export type Reply = {
   to: string;
   body: string;
+  payload?: unknown;
+  messageId?: string;
 };
 
 export type StoredMessage = {
@@ -40,10 +42,24 @@ export type StoredLink = {
   id: string;
   businessId: string;
   userId: string;
+  role: Role;
+  businessName: string;
   phoneHash: string;
   phoneEnc: string;
   verifiedAt: string;
   revokedAt: string | null;
+};
+
+export type InboundNotice = {
+  from: string;
+  wamid: string;
+  type: string;
+  body: string;
+  at: string;
+  replyId?: string;
+  contextId?: string;
+  mediaId?: string;
+  linked?: StoredLink;
 };
 
 type CodeRecord = {
@@ -51,10 +67,18 @@ type CodeRecord = {
   userId: string;
   businessId: string;
   businessName: string;
+  role: Role;
   phoneEnc: string;
   codeHash: string;
   expiresAt: number;
   attempts: number;
+};
+
+export type InboundHandlers = {
+  onReply?: (input: InboundNotice) => Promise<void> | void;
+  onLinked?: (
+    input: InboundNotice & { linked: StoredLink },
+  ) => Promise<void> | void;
 };
 
 export type LinkCodeResult = {
@@ -80,6 +104,7 @@ export class WhatsAppStore {
       now: () => Date;
       audit: AuditLog;
       code?: () => string;
+      handlers?: InboundHandlers;
     },
   ) {}
 
@@ -102,6 +127,7 @@ export class WhatsAppStore {
       userId: input.userId,
       businessId: input.businessId,
       businessName: input.businessName,
+      role: input.role,
       phoneEnc: sealPhone(this.options.sealKey, digits),
       codeHash: codeHash(code),
       expiresAt,
@@ -119,13 +145,16 @@ export class WhatsAppStore {
    * Applies one inbound text or non-text message.
    * Unknown numbers get the fixed reply and nothing else.
    */
-  receiveMessage(input: {
+  async receiveMessage(input: {
     from: string;
     wamid: string;
     type: string;
     body: string;
     at: string;
-  }): void {
+    replyId?: string;
+    contextId?: string;
+    mediaId?: string;
+  }): Promise<void> {
     const digits = safeDigits(input.from);
     const linked = digits === undefined ? undefined : this.activeLink(digits);
     this.upsert({
@@ -138,6 +167,17 @@ export class WhatsAppStore {
       pricingType: null,
       at: input.at,
     });
+    const notice: InboundNotice = {
+      ...input,
+      ...(linked !== undefined ? { linked } : {}),
+    };
+    if (
+      input.replyId !== undefined &&
+      this.options.handlers?.onReply !== undefined
+    ) {
+      await this.options.handlers.onReply(notice);
+      return;
+    }
     if (digits === undefined) {
       this.reply(input.from, UNKNOWN_NUMBER_REPLY);
       return;
@@ -149,6 +189,10 @@ export class WhatsAppStore {
     }
     if (readUnlink(input.body) && linked !== undefined) {
       this.unlink(linked, digits);
+      return;
+    }
+    if (linked !== undefined && this.options.handlers?.onLinked !== undefined) {
+      await this.options.handlers.onLinked({ ...notice, linked });
       return;
     }
     if (linked === undefined) {
@@ -206,6 +250,8 @@ export class WhatsAppStore {
       userId: record.userId,
       phoneHash: phoneHash(fromDigits),
       phoneEnc: record.phoneEnc,
+      role: record.role,
+      businessName: record.businessName,
       verifiedAt,
       revokedAt: null,
     };

@@ -4,6 +4,9 @@ export type InboundMessage = {
   type: string;
   body: string;
   at: string;
+  replyId?: string;
+  contextId?: string;
+  mediaId?: string;
 };
 
 export type StatusEvent = {
@@ -89,12 +92,25 @@ function readMessage(
     return undefined;
   }
   const textBody = record(message?.text);
+  const interactive = record(message?.interactive);
+  const button = record(interactive?.button_reply);
+  const list = record(interactive?.list_reply);
+  const replyId = text(button?.id) ?? text(list?.id);
+  const contextId = text(record(message?.context)?.id);
+  const mediaId =
+    text(record(message?.image)?.id) ??
+    text(record(message?.audio)?.id) ??
+    text(record(message?.document)?.id);
   return {
     from,
     wamid,
     type,
-    body: text(textBody?.body) ?? "",
+    body:
+      text(textBody?.body) ?? text(button?.title) ?? text(list?.title) ?? "",
     at: unixOr(text(message?.timestamp), fallbackAt),
+    ...(replyId !== undefined ? { replyId } : {}),
+    ...(contextId !== undefined ? { contextId } : {}),
+    ...(mediaId !== undefined ? { mediaId } : {}),
   };
 }
 

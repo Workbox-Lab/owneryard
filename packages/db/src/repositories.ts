@@ -409,6 +409,17 @@ export function createRepositories(db: Database) {
       insert(values: typeof waCardState.$inferInsert) {
         return db.insert(waCardState).values(values).returning().then(one);
       },
+      save(values: typeof waCardState.$inferInsert) {
+        return db
+          .insert(waCardState)
+          .values(values)
+          .onConflictDoUpdate({
+            target: waCardState.messageId,
+            set: { source: values.source, state: values.state },
+          })
+          .returning()
+          .then(one);
+      },
       get(messageId: string) {
         return db
           .select()

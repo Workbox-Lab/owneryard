@@ -2,10 +2,12 @@ import { MemoryAuditLog, type AuditLog, type Role } from "@tallyhand/core";
 import { Hono } from "hono";
 
 import { MemoryDedupe } from "./dedupe.js";
-import { dedupeKey, parseWebhook } from "./payload.js";
+import { cardHandlers, type CardDeps } from "./flow.js";
+import { dedupeKey, parseWebhook, type InboundMessage } from "./payload.js";
 import { signaturesMatch } from "./signature.js";
 import {
   WhatsAppStore,
+  type InboundHandlers,
   type LinkCodeResult,
   type Reply,
   type StoredLink,
@@ -20,6 +22,7 @@ export type WhatsAppOptions = {
   now?: () => Date;
   audit?: AuditLog;
   code?: () => string;
+  cards?: CardDeps;
 };
 
 export type WhatsAppHost = {
@@ -45,13 +48,23 @@ export type WhatsAppHost = {
  */
 export function createWhatsAppHost(options: WhatsAppOptions): WhatsAppHost {
   const now = options.now ?? (() => new Date());
+  const handlers: InboundHandlers = {};
   const store = new WhatsAppStore({
     sealKey: options.sealKey,
     displayNumber: options.displayNumber,
     now,
     audit: options.audit ?? new MemoryAuditLog(),
+    handlers,
     ...(options.code !== undefined ? { code: options.code } : {}),
   });
+  if (options.cards !== undefined) {
+    const wired = cardHandlers(store, {
+      ...options.cards,
+      audit: options.cards.audit,
+    });
+    handlers.onReply = wired.onReply;
+    handlers.onLinked = wired.onLinked;
+  }
   const dedupe = new MemoryDedupe(now);
   const queued: string[] = [];
   const inflight: Promise<void>[] = [];
@@ -131,17 +144,17 @@ function claimNew(
   return keys;
 }
 
-function apply(
+async function apply(
   store: WhatsAppStore,
   parsed: ReturnType<typeof parseWebhook>,
   keys: ReadonlySet<string>,
   fallbackAt: string,
-): void {
+): Promise<void> {
   for (const message of parsed.messages) {
     if (!keys.has(dedupeKey("message", message.wamid))) {
       continue;
     }
-    store.receiveMessage({ ...message, at: message.at || fallbackAt });
+    await store.receiveMessage(noticeFrom(message, fallbackAt));
   }
   for (const status of parsed.statuses) {
     if (!keys.has(dedupeKey("status", status.wamid, status.status))) {
@@ -149,4 +162,19 @@ function apply(
     }
     store.receiveStatus(status);
   }
+}
+
+function noticeFrom(message: InboundMessage, fallbackAt: string) {
+  return {
+    from: message.from,
+    wamid: message.wamid,
+    type: message.type,
+    body: message.body,
+    at: message.at || fallbackAt,
+    ...(message.replyId !== undefined ? { replyId: message.replyId } : {}),
+    ...(message.contextId !== undefined
+      ? { contextId: message.contextId }
+      : {}),
+    ...(message.mediaId !== undefined ? { mediaId: message.mediaId } : {}),
+  };
 }

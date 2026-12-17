@@ -1,0 +1,43 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`proposal cards > renders at most three short buttons and a short body 1`] = `
+[
+  {
+    "interactive": {
+      "action": {
+        "buttons": [
+          {
+            "reply": {
+              "id": "chat:{"a":"approve"}",
+              "title": "Approve",
+            },
+            "type": "reply",
+          },
+          {
+            "reply": {
+              "id": "chat:{"a":"edit"}",
+              "title": "Edit",
+            },
+            "type": "reply",
+          },
+          {
+            "reply": {
+              "id": "chat:{"a":"reject"}",
+              "title": "Reject",
+            },
+            "type": "reply",
+          },
+        ],
+      },
+      "body": {
+        "text": "🧾 *Builders Depot* · 3 Dec 2026
+Total *R650,00* incl. VAT
+VAT *R84,78*
+Repairs & maintenance",
+      },
+      "type": "button",
+    },
+    "type": "interactive",
+  },
+]
+`;
