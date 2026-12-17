@@ -1,0 +1,13 @@
+FROM node:26.14.0-bookworm-slim
+
+WORKDIR /app
+RUN npm install -g pnpm@12.28.0
+
+COPY package.json pnpm-lock.yaml pnpm-workspace.yaml turbo.json tsconfig.base.json .npmrc ./
+COPY apps ./apps
+COPY packages ./packages
+
+RUN pnpm install --frozen-lockfile
+RUN pnpm exec turbo run build --filter=@tallyhand/worker
+
+CMD ["pnpm", "--filter", "@tallyhand/worker", "start"]

@@ -1,0 +1,151 @@
+# Bigcapital is a separate AGPL-3.0 program. This file only pulls its
+# published images. Owneryard does not include or modify its code.
+# Images of the Bigcapital server and web app are pinned to v0.25.52.
+# Auto-update is omitted so those pins stay.
+# Service names differ from the upstream file so they do not merge with
+# the Postgres and Redis services in docker/compose.yml.
+
+services:
+  bigcapital-proxy:
+    image: envoyproxy/envoy:v1.30.11
+    depends_on:
+      - bigcapital-server
+      - bigcapital-webapp
+    ports:
+      - "${PUBLIC_PROXY_PORT:-8080}:80"
+      - "${PUBLIC_PROXY_SSL_PORT:-8443}:443"
+    volumes:
+      - ./bigcapital/envoy.yaml:/etc/envoy/envoy.yaml:ro
+    restart: on-failure
+
+  bigcapital-webapp:
+    image: bigcapitalhq/webapp:v0.25.52
+    restart: on-failure
+
+  bigcapital-server:
+    image: bigcapitalhq/server:v0.25.52
+    expose: ["3000"]
+    depends_on:
+      bigcapital-migration:
+        condition: service_completed_successfully
+      bigcapital-redis:
+        condition: service_started
+      bigcapital-garage:
+        condition: service_started
+    env_file: ./bigcapital.env
+    environment:
+      DB_HOST: bigcapital-mysql
+      DB_USER: ${DB_USER:?DB_USER is required}
+      DB_PASSWORD: ${DB_PASSWORD:?DB_PASSWORD is required}
+      DB_CHARSET: utf8
+      SYSTEM_DB_NAME: ${SYSTEM_DB_NAME:-bigcapital_system}
+      TENANT_DB_NAME_PERFIX: ${TENANT_DB_NAME_PERFIX:-bigcapital_tenant_}
+      REDIS_HOST: bigcapital-redis
+      REDIS_PORT: "6379"
+      QUEUE_HOST: bigcapital-redis
+      QUEUE_PORT: "6379"
+      CLICKHOUSE_HOST: bigcapital-clickhouse
+      CLICKHOUSE_PORT: "8123"
+      CLICKHOUSE_PASSWORD:
+        ${CLICKHOUSE_PASSWORD:?CLICKHOUSE_PASSWORD is required}
+      APP_JWT_SECRET: ${APP_JWT_SECRET:?APP_JWT_SECRET is required}
+      BASE_URL: ${BIGCAPITAL_PUBLIC_URL:-http://bigcapital-server:3000}
+      S3_ENDPOINT: http://bigcapital-garage:3900
+      S3_REGION: ${S3_REGION:-af-south-1}
+      S3_ACCESS_KEY_ID:
+        ${GARAGE_ACCESS_KEY_ID:?GARAGE_ACCESS_KEY_ID is required}
+      S3_SECRET_ACCESS_KEY:
+        ${GARAGE_SECRET_ACCESS_KEY:?GARAGE_SECRET_ACCESS_KEY is required}
+      S3_BUCKET: ${S3_BUCKET:-bigcapital}
+      THROTTLE_GLOBAL_TTL: ${THROTTLE_GLOBAL_TTL:-60000}
+      THROTTLE_GLOBAL_LIMIT: ${THROTTLE_GLOBAL_LIMIT:-300}
+      THROTTLE_AUTH_TTL: ${THROTTLE_AUTH_TTL:-60000}
+      THROTTLE_AUTH_LIMIT: ${THROTTLE_AUTH_LIMIT:-30}
+    restart: on-failure
+
+  bigcapital-migration:
+    image: bigcapitalhq/server:v0.25.52
+    entrypoint: ["sh", "-c"]
+    working_dir: /app/packages/server
+    command:
+      - node dist/cli.js system:migrate:latest && node dist/cli.js
+        tenants:migrate:latest
+    env_file: ./bigcapital.env
+    environment:
+      DB_HOST: bigcapital-mysql
+      DB_USER: ${DB_USER:?DB_USER is required}
+      DB_PASSWORD: ${DB_PASSWORD:?DB_PASSWORD is required}
+      DB_CHARSET: utf8
+      SYSTEM_DB_NAME: ${SYSTEM_DB_NAME:-bigcapital_system}
+      TENANT_DB_NAME_PERFIX: ${TENANT_DB_NAME_PERFIX:-bigcapital_tenant_}
+      APP_JWT_SECRET: ${APP_JWT_SECRET:?APP_JWT_SECRET is required}
+    depends_on:
+      bigcapital-mysql:
+        condition: service_healthy
+    restart: "no"
+
+  bigcapital-mysql:
+    image: mariadb:10.2
+    environment:
+      MYSQL_DATABASE: ${SYSTEM_DB_NAME:-bigcapital_system}
+      MYSQL_USER: ${DB_USER:?DB_USER is required}
+      MYSQL_PASSWORD: ${DB_PASSWORD:?DB_PASSWORD is required}
+      MYSQL_ROOT_PASSWORD: ${DB_ROOT_PASSWORD:?DB_ROOT_PASSWORD is required}
+    volumes:
+      - ./bigcapital/mariadb-grants.sh:/docker-entrypoint-initdb.d/02-grants.sh:ro
+      - bigcapital-mysql:/var/lib/mysql
+    expose: ["3306"]
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "mysqladmin",
+          "ping",
+          "-h",
+          "127.0.0.1",
+          "-uroot",
+          "-p${DB_ROOT_PASSWORD}",
+        ]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+      start_period: 20s
+    restart: on-failure
+
+  bigcapital-redis:
+    image: redis:6.2.21
+    expose: ["6379"]
+    volumes: [bigcapital-redis:/data]
+    restart: on-failure
+
+  bigcapital-gotenberg:
+    image: gotenberg/gotenberg:7
+    expose: ["3000"]
+    restart: on-failure
+
+  bigcapital-garage:
+    image: dxflrs/garage:v1.3.1
+    environment:
+      GARAGE_CONFIG_FILE: /etc/garage.toml
+    volumes:
+      - ./bigcapital/garage.toml:/etc/garage.toml:ro
+      - bigcapital-garage:/var/lib/garage
+    expose: ["3900", "3903"]
+    restart: on-failure
+
+  bigcapital-clickhouse:
+    image: clickhouse/clickhouse-server:24.8
+    environment:
+      CLICKHOUSE_USER: ${CLICKHOUSE_USER:-default}
+      CLICKHOUSE_PASSWORD:
+        ${CLICKHOUSE_PASSWORD:?CLICKHOUSE_PASSWORD is required}
+      CLICKHOUSE_DB: ${CLICKHOUSE_DATABASE:-bigcapital_analytics}
+    expose: ["8123"]
+    volumes: [bigcapital-clickhouse:/var/lib/clickhouse]
+    restart: on-failure
+
+volumes:
+  bigcapital-mysql: {}
+  bigcapital-redis: {}
+  bigcapital-garage: {}
+  bigcapital-clickhouse: {}

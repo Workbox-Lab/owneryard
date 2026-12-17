@@ -12,7 +12,8 @@
     "test": "turbo run test",
     "build": "turbo run build",
     "check": "pnpm lint && pnpm typecheck && pnpm test && pnpm build",
-    "format": "prettier --write ."
+    "format": "prettier --write .",
+    "tallyhand": "node --experimental-strip-types apps/web/scripts/tallyhand.ts"
   },
   "devDependencies": {
     "@eslint/js": "10.0.1",

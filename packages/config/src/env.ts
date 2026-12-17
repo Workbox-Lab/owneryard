@@ -22,6 +22,7 @@ const SECRET_FIELDS = [
   "WHATSAPP_ACCESS_TOKEN",
   "WHATSAPP_APP_SECRET",
   "WHATSAPP_VERIFY_TOKEN",
+  "MCP_TOKEN",
 ] as const;
 
 type SecretField = (typeof SECRET_FIELDS)[number];
@@ -274,6 +275,7 @@ export const envSchema = z
       "MCP_PUBLIC_URL must be an http(s) URL",
     ),
     MCP_PUBLIC_ENABLED: boolFlag("false"),
+    MCP_TOKEN: optionalText(),
     APPROVAL_EXPIRY_DAYS: positiveInt(
       "7",
       "APPROVAL_EXPIRY_DAYS must be a positive integer",

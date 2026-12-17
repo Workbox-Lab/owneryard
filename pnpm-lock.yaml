@@ -288,9 +288,15 @@ importers:
       '@tallyhand/country-za':
         specifier: workspace:*
         version: link:../../packages/country-za
+      '@tallyhand/db':
+        specifier: workspace:*
+        version: link:../../packages/db
       '@tallyhand/ledger':
         specifier: workspace:*
         version: link:../../packages/ledger
+      '@tallyhand/ledger-bigcapital':
+        specifier: workspace:*
+        version: link:../../packages/ledger-bigcapital
       '@tallyhand/llm':
         specifier: workspace:*
         version: link:../../packages/llm
@@ -331,6 +337,9 @@ importers:
       eslint-config-prettier:
         specifier: 10.2.0
         version: 10.2.0(eslint@10.16.0(supports-color@10.2.2))
+      postgres:
+        specifier: 4.3.0
+        version: 4.3.0
       typescript:
         specifier: 6.0.3
         version: 6.0.3

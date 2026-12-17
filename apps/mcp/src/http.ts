@@ -14,4 +14,5 @@ const app = createMcpApp({
   session: (value) => (value === token ? ctx : undefined),
 });
 const port = Number(process.env.PORT ?? "8787");
-serve({ fetch: app.fetch, hostname: "127.0.0.1", port });
+const hostname = process.env.BIND_HOST?.trim() || "127.0.0.1";
+serve({ fetch: app.fetch, hostname, port });

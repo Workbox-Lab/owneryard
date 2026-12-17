@@ -1,0 +1,11 @@
+# Optional local models. The image is pinned. It is not bundled in the app.
+
+services:
+  ollama:
+    image: ollama/ollama:0.40.21
+    ports: ["11434:11434"]
+    volumes: [ollama:/root/.ollama]
+    restart: unless-stopped
+
+volumes:
+  ollama: {}

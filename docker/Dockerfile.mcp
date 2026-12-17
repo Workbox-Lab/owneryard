@@ -1,0 +1,16 @@
+FROM node:26.14.0-bookworm-slim
+
+WORKDIR /app
+RUN npm install -g pnpm@12.28.0
+
+COPY package.json pnpm-lock.yaml pnpm-workspace.yaml turbo.json tsconfig.base.json .npmrc ./
+COPY apps ./apps
+COPY packages ./packages
+
+RUN pnpm install --frozen-lockfile
+RUN pnpm exec turbo run build --filter=@tallyhand/mcp
+
+ENV PORT=3100
+ENV BIND_HOST=0.0.0.0
+EXPOSE 3100
+CMD ["pnpm", "--filter", "@tallyhand/mcp", "exec", "node", "dist/http.js"]

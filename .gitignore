@@ -16,6 +16,7 @@ __pycache__/
 .env
 .env.*
 !.env.example
+docker/bigcapital.env
 
 # Build output (regenerate these; do not commit)
 dist/

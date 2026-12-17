@@ -177,6 +177,7 @@ describe("redactConfig", () => {
       validEnv({
         BIGCAPITAL_API_KEY: "bc_live_secret",
         LLM_CHAT_API_KEY: "sk-chat-secret",
+        MCP_TOKEN: "mcp-bearer-secret",
       }),
     );
     const redacted = redactConfig(config);
@@ -186,6 +187,7 @@ describe("redactConfig", () => {
     expect(redacted.POSTGRES_PASSWORD).toBe("[redacted]");
     expect(redacted.BIGCAPITAL_API_KEY).toBe("[redacted]");
     expect(redacted.LLM_CHAT_API_KEY).toBe("[redacted]");
+    expect(redacted.MCP_TOKEN).toBe("[redacted]");
     expect(redacted.DATABASE_URL).toBe(
       "postgres://[redacted]@postgres:5432/tallyhand",
     );

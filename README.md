@@ -8,7 +8,9 @@ businesses, built around approvals, VAT201 drafts and WhatsApp slips.
 
 Owneryard is the product name. It lives in `PRODUCT_NAME` in
 [`packages/config`](packages/config). This repository is MIT. Bigcapital is a
-separate AGPL-3.0 service and is not included. See [NOTICE.md](NOTICE.md).
+separate AGPL-3.0 program. `docker/compose.bigcapital.yml` only pulls its
+published images. Owneryard does not include or modify its code. See
+[NOTICE.md](NOTICE.md) and [docs/self-hosting.md](docs/self-hosting.md).
 
 `packages/core` keeps money as integer minor units and does not name a currency.
 Rand formatting, 15% VAT, tax codes, and SA invoice rules live in
@@ -75,7 +77,14 @@ the web app with `BETTER_AUTH_SECRET` set (at least 32 characters) and
 ```bash
 pnpm install
 pnpm check
+pnpm tallyhand setup
 ```
+
+`pnpm tallyhand setup` runs migrations, creates the owner, asks for the
+Bigcapital URL and API key, checks `GET /api/organization/current`, and seeds
+South African tax rates and accounts. Self-host commands, the optional
+Bigcapital and Ollama compose files, and backups are in
+[docs/self-hosting.md](docs/self-hosting.md).
 
 `pnpm check` runs lint, typecheck, unit tests, and build.
 

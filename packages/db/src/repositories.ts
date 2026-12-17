@@ -90,6 +90,12 @@ export function createRepositories(db: Database) {
           .limit(1)
           .then(first);
       },
+      listForUser(userId: string) {
+        return db
+          .select()
+          .from(memberships)
+          .where(eq(memberships.userId, userId));
+      },
     },
     secrets: {
       insert(values: typeof secrets.$inferInsert) {
@@ -124,6 +130,12 @@ export function createRepositories(db: Database) {
           )
           .limit(1)
           .then(first);
+      },
+      listForBusiness(businessId: string) {
+        return db
+          .select()
+          .from(ledgerConnections)
+          .where(eq(ledgerConnections.businessId, businessId));
       },
     },
     ledgerMappings: {
@@ -164,6 +176,20 @@ export function createRepositories(db: Database) {
           .select()
           .from(taxCodes)
           .where(eq(taxCodes.businessId, businessId));
+      },
+      setLedgerTaxRate(
+        businessId: string,
+        code: string,
+        ledgerTaxRateId: string,
+      ) {
+        return db
+          .update(taxCodes)
+          .set({ ledgerTaxRateId })
+          .where(
+            and(eq(taxCodes.businessId, businessId), eq(taxCodes.code, code)),
+          )
+          .returning()
+          .then(one);
       },
     },
     proposals: {

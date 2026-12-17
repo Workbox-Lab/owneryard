@@ -14,7 +14,8 @@ const host = createWhatsAppHost({
   sealKey,
 });
 const port = Number(process.env.PORT ?? "8788");
-serve({ fetch: host.app.fetch, hostname: "127.0.0.1", port });
+const hostname = process.env.BIND_HOST?.trim() || "127.0.0.1";
+serve({ fetch: host.app.fetch, hostname, port });
 
 function required(name: string): string {
   const value = process.env[name]?.trim();
