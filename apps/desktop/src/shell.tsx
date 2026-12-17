@@ -8,13 +8,14 @@ import {
   chooseLocal,
   loadConnection,
   openServer,
+  startLocal,
 } from "./bridge";
 import { browserCallbackUrl } from "./deeplink";
 import { HOSTED_SERVER_URL } from "./hosted-url";
 import { SecretsPanel } from "./secrets-panel";
 import {
-  LOCAL_NOTICE,
   launchStep,
+  localNotice,
   nextStep,
   offlineView,
   profileName,
@@ -50,7 +51,10 @@ export function Shell() {
       .then(async (loaded) => {
         setConnection(loaded);
         if (loaded.mode === "local") {
-          setNotice(LOCAL_NOTICE);
+          const report = await startLocal();
+          setNotice(localNotice(report));
+          setReady(true);
+          return;
         }
         const active = loaded.profiles.find(
           (profile) => profile.id === loaded.activeProfileId,
@@ -90,10 +94,12 @@ export function Shell() {
         setNotice("");
         setReady(true);
         return;
-      case "local-unavailable":
-        setNotice(LOCAL_NOTICE);
+      case "local": {
+        const report = await startLocal();
+        setNotice(localNotice(report));
         setReady(true);
         return;
+      }
       case "picker":
         setNotice(reason);
         setReady(true);

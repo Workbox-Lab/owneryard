@@ -1,0 +1,398 @@
+use std::io::Write;
+use std::path::{Path, PathBuf};
+use std::process::{Child, Command, Stdio};
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Mutex};
+use std::time::Duration;
+
+use serde::Serialize;
+
+/// What the shell does after a sidecar process exits on its own.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum AfterCrash {
+    Restart,
+    Stop,
+}
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct LocalReport {
+    pub running: bool,
+    pub url: String,
+    pub log_path: String,
+    pub error: String,
+}
+
+/// Shared with the process that must stop the sidecar on quit.
+pub struct Control {
+    pub stop: Arc<AtomicBool>,
+    pub pid: Arc<Mutex<Option<u32>>>,
+    pub error: Arc<Mutex<String>>,
+    pub url: Mutex<String>,
+    pub log_path: Mutex<String>,
+}
+
+impl Control {
+    pub fn new() -> Self {
+        Self {
+            stop: Arc::new(AtomicBool::new(false)),
+            pid: Arc::new(Mutex::new(None)),
+            error: Arc::new(Mutex::new(String::new())),
+            url: Mutex::new(String::new()),
+            log_path: Mutex::new(String::new()),
+        }
+    }
+}
+
+/// Restarts a crashed sidecar at most three times, then stops.
+pub fn after_crash(restarts_already: u32) -> AfterCrash {
+    if restarts_already >= 3 {
+        AfterCrash::Stop
+    } else {
+        AfterCrash::Restart
+    }
+}
+
+/// Asks the supervise loop to stop and signals the current child.
+pub fn request_stop(control: &Control) {
+    control.stop.store(true, Ordering::SeqCst);
+    let pid = *control.pid.lock().unwrap_or_else(|err| err.into_inner());
+    if let Some(pid) = pid {
+        signal_term(pid);
+    }
+}
+
+/**
+ * Runs `spawn` until the process stays up, the stop flag is set, or three
+ * restarts have been used. The error names the log file and not the token.
+ */
+pub fn supervise(
+    mut spawn: impl FnMut() -> Result<Child, String>,
+    log_path: &Path,
+    stop: &AtomicBool,
+    pid_slot: &Mutex<Option<u32>>,
+) -> Result<(), String> {
+    let mut restarts = 0u32;
+    loop {
+        if stop.load(Ordering::SeqCst) {
+            return Ok(());
+        }
+        let mut child = spawn()?;
+        {
+            let mut slot = pid_slot.lock().unwrap_or_else(|err| err.into_inner());
+            *slot = Some(child.id());
+        }
+        let _status = child
+            .wait()
+            .map_err(|_| "The local backend could not be watched".to_string())?;
+        {
+            let mut slot = pid_slot.lock().unwrap_or_else(|err| err.into_inner());
+            *slot = None;
+        }
+        if stop.load(Ordering::SeqCst) {
+            return Ok(());
+        }
+        note(log_path, "sidecar exited");
+        match after_crash(restarts) {
+            AfterCrash::Restart => {
+                restarts += 1;
+            }
+            AfterCrash::Stop => {
+                return Err(format!(
+                    "The local backend stopped. Log: {}",
+                    log_path.display()
+                ));
+            }
+        }
+    }
+}
+
+/// Picks a free loopback port, starts the sidecar, and waits until health answers.
+pub async fn launch(
+    data_dir: &Path,
+    token: &str,
+    control: &Control,
+) -> Result<LocalReport, String> {
+    control.stop.store(false, Ordering::SeqCst);
+    {
+        let url = control.url.lock().unwrap_or_else(|err| err.into_inner());
+        let error = control.error.lock().unwrap_or_else(|err| err.into_inner());
+        if !url.is_empty() && error.is_empty() {
+            return Ok(LocalReport {
+                running: true,
+                url: url.clone(),
+                log_path: display_log(control),
+                error: String::new(),
+            });
+        }
+    }
+    *control.error.lock().unwrap_or_else(|err| err.into_inner()) = String::new();
+    std::fs::create_dir_all(data_dir.join("pglite"))
+        .map_err(|_| "The local data folder could not be created".to_string())?;
+    std::fs::create_dir_all(data_dir.join("documents"))
+        .map_err(|_| "The local data folder could not be created".to_string())?;
+    let logs = data_dir.join("logs");
+    std::fs::create_dir_all(&logs)
+        .map_err(|_| "The local data folder could not be created".to_string())?;
+    let log_path = logs.join("sidecar.log");
+    *control
+        .log_path
+        .lock()
+        .unwrap_or_else(|err| err.into_inner()) = log_path.display().to_string();
+    let port = free_port()?;
+    let url = format!("http://127.0.0.1:{port}");
+    let command = Arc::new(Mutex::new(backend_command()?));
+    {
+        let mut command = command.lock().unwrap_or_else(|err| err.into_inner());
+        command
+            .env("LOCAL_HOST", "127.0.0.1")
+            .env("LOCAL_PORT", port.to_string())
+            .env("LOCAL_TOKEN", token)
+            .env("LOCAL_DATA_DIR", data_dir.join("pglite"))
+            .current_dir(data_dir)
+            .stdin(Stdio::null());
+    }
+    let command_thread = Arc::clone(&command);
+    let log_for_thread = log_path.clone();
+    let stop = Arc::clone(&control.stop);
+    let pid = Arc::clone(&control.pid);
+    let error_slot = Arc::clone(&control.error);
+    std::thread::spawn(move || {
+        let result = supervise(
+            || spawn_child(&command_thread, &log_for_thread),
+            &log_for_thread,
+            &stop,
+            &pid,
+        );
+        if let Err(message) = result {
+            *error_slot.lock().unwrap_or_else(|err| err.into_inner()) = message;
+        }
+    });
+    match wait_healthy(&url, token, &control.error).await {
+        Ok(()) => {
+            *control.url.lock().unwrap_or_else(|err| err.into_inner()) = url.clone();
+            Ok(LocalReport {
+                running: true,
+                url,
+                log_path: log_path.display().to_string(),
+                error: String::new(),
+            })
+        }
+        Err(message) => {
+            request_stop(control);
+            let logged = control
+                .error
+                .lock()
+                .unwrap_or_else(|err| err.into_inner())
+                .clone();
+            let error = if logged.is_empty() {
+                format!("{message} Log: {}", log_path.display())
+            } else {
+                logged
+            };
+            if !error.contains(token) {
+                *control.error.lock().unwrap_or_else(|err| err.into_inner()) = error.clone();
+            }
+            Ok(LocalReport {
+                running: false,
+                url: String::new(),
+                log_path: log_path.display().to_string(),
+                error,
+            })
+        }
+    }
+}
+
+/// 32 random bytes, hex encoded. The value is not written to the config file.
+pub fn random_token() -> Result<String, String> {
+    let mut bytes = [0u8; 32];
+    getrandom::fill(&mut bytes).map_err(|_| "A local token could not be created".to_string())?;
+    Ok(bytes.iter().map(|byte| format!("{byte:02x}")).collect())
+}
+
+fn spawn_child(command: &Mutex<Command>, log_path: &Path) -> Result<Child, String> {
+    let log = std::fs::OpenOptions::new()
+        .create(true)
+        .append(true)
+        .open(log_path)
+        .map_err(|_| "The sidecar log could not be opened".to_string())?;
+    let mut command = command.lock().unwrap_or_else(|err| err.into_inner());
+    command
+        .stdout(Stdio::from(log.try_clone().map_err(|_| {
+            "The sidecar log could not be opened".to_string()
+        })?))
+        .stderr(Stdio::from(log));
+    command
+        .spawn()
+        .map_err(|_| "The local backend could not be started".to_string())
+}
+
+fn display_log(control: &Control) -> String {
+    control
+        .log_path
+        .lock()
+        .unwrap_or_else(|err| err.into_inner())
+        .clone()
+}
+
+fn free_port() -> Result<u16, String> {
+    let listener = std::net::TcpListener::bind("127.0.0.1:0")
+        .map_err(|_| "A loopback port could not be opened".to_string())?;
+    let port = listener
+        .local_addr()
+        .map_err(|_| "A loopback port could not be opened".to_string())?
+        .port();
+    drop(listener);
+    Ok(port)
+}
+
+fn backend_command() -> Result<Command, String> {
+    if let Ok(configured) = std::env::var("TALLYHAND_LOCAL_BACKEND") {
+        let path = PathBuf::from(configured.trim());
+        if path.extension().and_then(|ext| ext.to_str()) == Some("js") {
+            let mut command = Command::new("node");
+            command.arg(path);
+            return Ok(command);
+        }
+        return Ok(Command::new(path));
+    }
+    let candidates = [
+        PathBuf::from("packages/local-backend/dist/main.js"),
+        PathBuf::from("../../packages/local-backend/dist/main.js"),
+    ];
+    for candidate in candidates {
+        if candidate.is_file() {
+            let mut command = Command::new("node");
+            command.arg(candidate);
+            return Ok(command);
+        }
+    }
+    Err("The local backend is not built".to_string())
+}
+
+async fn wait_healthy(base: &str, token: &str, error: &Mutex<String>) -> Result<(), String> {
+    let client = reqwest::Client::builder()
+        .redirect(reqwest::redirect::Policy::none())
+        .timeout(Duration::from_secs(2))
+        .build()
+        .map_err(|_| "The health check could not start".to_string())?;
+    let url = format!("{base}/api/health");
+    for _ in 0..60 {
+        let existing = error.lock().unwrap_or_else(|err| err.into_inner()).clone();
+        if !existing.is_empty() {
+            return Err(existing);
+        }
+        if let Ok(response) = client.get(&url).bearer_auth(token).send().await {
+            if response.status() == reqwest::StatusCode::OK {
+                return Ok(());
+            }
+        }
+        tokio::time::sleep(Duration::from_millis(500)).await;
+    }
+    Err("The local backend did not answer".to_string())
+}
+
+fn note(log_path: &Path, line: &str) {
+    if let Ok(mut file) = std::fs::OpenOptions::new()
+        .create(true)
+        .append(true)
+        .open(log_path)
+    {
+        let _ = writeln!(file, "{line}");
+    }
+}
+
+fn signal_term(pid: u32) {
+    let _ = Command::new("kill")
+        .args(["-TERM", &pid.to_string()])
+        .status();
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::sync::atomic::AtomicU32;
+
+    #[test]
+    fn three_restarts_then_stop() {
+        assert_eq!(after_crash(0), AfterCrash::Restart);
+        assert_eq!(after_crash(1), AfterCrash::Restart);
+        assert_eq!(after_crash(2), AfterCrash::Restart);
+        assert_eq!(after_crash(3), AfterCrash::Stop);
+    }
+
+    #[test]
+    fn a_crashed_sidecar_restarts_at_most_three_times() {
+        let dir = std::env::temp_dir().join(format!("tallyhand-sidecar-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let log = dir.join("sidecar.log");
+        let token = "loopback-token-marker";
+        let starts = AtomicU32::new(0);
+        let result = supervise(
+            || {
+                starts.fetch_add(1, Ordering::SeqCst);
+                let mut command = Command::new("sh");
+                command.arg("-c").arg("exit 1");
+                command.env("LOCAL_TOKEN", token);
+                command.spawn().map_err(|err| err.to_string())
+            },
+            &log,
+            &AtomicBool::new(false),
+            &Mutex::new(None),
+        );
+        let error = result.expect_err("the sidecar should stop");
+        assert_eq!(starts.load(Ordering::SeqCst), 4);
+        assert!(error.contains(&log.display().to_string()));
+        assert!(!error.contains(token));
+        let text = std::fs::read_to_string(&log).unwrap_or_default();
+        assert!(text.contains("sidecar exited"));
+        assert!(!text.contains(token));
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn quit_does_not_count_as_a_crash() {
+        let dir =
+            std::env::temp_dir().join(format!("tallyhand-sidecar-quit-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let log = dir.join("sidecar.log");
+        let stop = Arc::new(AtomicBool::new(false));
+        let pid = Arc::new(Mutex::new(None));
+        let starts = Arc::new(AtomicU32::new(0));
+        let stop_thread = Arc::clone(&stop);
+        let pid_thread = Arc::clone(&pid);
+        let starts_thread = Arc::clone(&starts);
+        let log_thread = log.clone();
+        let handle = std::thread::spawn(move || {
+            supervise(
+                || {
+                    starts_thread.fetch_add(1, Ordering::SeqCst);
+                    let mut command = Command::new("sleep");
+                    command.arg("30");
+                    command.spawn().map_err(|err| err.to_string())
+                },
+                &log_thread,
+                &stop_thread,
+                &pid_thread,
+            )
+        });
+        for _ in 0..50 {
+            if starts.load(Ordering::SeqCst) >= 1 {
+                break;
+            }
+            std::thread::sleep(Duration::from_millis(20));
+        }
+        stop.store(true, Ordering::SeqCst);
+        if let Some(child) = *pid.lock().unwrap() {
+            signal_term(child);
+        }
+        let result = handle.join().expect("supervise thread");
+        assert!(result.is_ok());
+        assert_eq!(starts.load(Ordering::SeqCst), 1);
+        let text = std::fs::read_to_string(&log).unwrap_or_default();
+        assert!(!text.contains("sidecar exited"));
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+}

@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
   launchStep,
   mayOpenSignIn,
+  localNotice,
   nextStep,
   offlineView,
   originAllowed,
@@ -114,13 +115,30 @@ describe("offline cache", () => {
 });
 
 describe("local mode", () => {
-  it("does not open a server", () => {
+  it("stays on this computer", () => {
     expect(
       nextStep({
         requested: "local",
         health: null,
         online: true,
       }),
-    ).toBe("local-unavailable");
+    ).toBe("local");
+  });
+
+  it("shows the loopback URL or the log path", () => {
+    expect(
+      localNotice({
+        running: true,
+        url: "http://127.0.0.1:43123",
+        error: "",
+      }),
+    ).toContain("http://127.0.0.1:43123");
+    expect(
+      localNotice({
+        running: false,
+        url: "",
+        error: "The local backend stopped. Log: /tmp/sidecar.log",
+      }),
+    ).toContain("/tmp/sidecar.log");
   });
 });

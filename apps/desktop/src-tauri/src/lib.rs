@@ -2,6 +2,7 @@ mod deeplink;
 mod health;
 mod origin;
 mod secrets;
+mod sidecar;
 mod store;
 
 use std::path::PathBuf;
@@ -47,14 +48,15 @@ impl SecretState {
     }
 }
 
-/// Starts the desktop shell. Connect mode is the only mode that opens a server.
+/// Starts the desktop shell. Local mode starts a loopback sidecar.
 pub fn run() {
-    tauri::Builder::default()
+    let app = tauri::Builder::default()
         .plugin(tauri_plugin_deep_link::init())
         .invoke_handler(tauri::generate_handler![
             check_health,
             load_connection,
             choose_local,
+            start_local,
             open_server,
             cache_snapshot,
             secrets_get,
@@ -83,6 +85,7 @@ pub fn run() {
             app.manage(SecretState {
                 inner: Mutex::new(vault),
             });
+            app.manage(sidecar::Control::new());
             register_scheme(app.handle());
             let window =
                 WebviewWindowBuilder::new(app, "main", WebviewUrl::App("index.html".into()))
@@ -118,8 +121,15 @@ pub fn run() {
             }
             let _ = webview.eval(SNAPSHOT_JS);
         })
-        .run(tauri::generate_context!())
+        .build(tauri::generate_context!())
         .expect("the desktop shell stopped");
+    app.run(|app, event| {
+        if let tauri::RunEvent::Exit = event {
+            if let Some(control) = app.try_state::<sidecar::Control>() {
+                sidecar::request_stop(&control);
+            }
+        }
+    });
 }
 
 #[cfg(test)]
@@ -160,6 +170,47 @@ fn choose_local(state: State<'_, AppState>) -> Result<ConnectionFile, String> {
     file.mode = Mode::Local;
     state.persist(&file)?;
     Ok(file.clone())
+}
+
+#[tauri::command]
+async fn start_local(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    secrets: State<'_, SecretState>,
+    control: State<'_, sidecar::Control>,
+) -> Result<sidecar::LocalReport, String> {
+    {
+        let mut file = state.lock();
+        file.mode = Mode::Local;
+        state.persist(&file)?;
+    }
+    let token = loopback_token(&secrets)?;
+    let data = data_dir(&app)?;
+    sidecar::launch(&data, &token, &control).await
+}
+
+fn loopback_token(secrets: &SecretState) -> Result<String, String> {
+    let mut vault = secrets.lock();
+    if let Ok(token) = vault.get("local-token") {
+        if !token.is_empty() {
+            return Ok(token);
+        }
+    }
+    let token = sidecar::random_token()?;
+    let _ = vault.set("local-token", &token);
+    Ok(token)
+}
+
+fn data_dir(app: &AppHandle) -> Result<PathBuf, String> {
+    if let Ok(dir) = std::env::var("TALLYHAND_DESKTOP_DATA") {
+        let trimmed = dir.trim();
+        if !trimmed.is_empty() {
+            return Ok(PathBuf::from(trimmed));
+        }
+    }
+    app.path()
+        .app_data_dir()
+        .map_err(|_| "The data folder is missing".to_string())
 }
 
 #[tauri::command]

@@ -7,6 +7,10 @@
     ".": {
       "types": "./dist/index.d.ts",
       "import": "./dist/index.js"
+    },
+    "./pglite": {
+      "types": "./dist/pglite.d.ts",
+      "import": "./dist/pglite.js"
     }
   },
   "files": [
@@ -22,6 +26,7 @@
     "db:seed": "node dist/bin/seed.js"
   },
   "dependencies": {
+    "@electric-sql/pglite": "0.6.3",
     "@tallyhand/core": "workspace:*",
     "drizzle-orm": "0.45.4",
     "postgres": "4.3.0"

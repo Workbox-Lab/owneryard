@@ -4,6 +4,7 @@ fn main() {
             "check_health",
             "load_connection",
             "choose_local",
+            "start_local",
             "open_server",
             "cache_snapshot",
             "secrets_get",

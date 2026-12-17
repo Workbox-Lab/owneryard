@@ -8,6 +8,7 @@
     "allow-check-health",
     "allow-load-connection",
     "allow-choose-local",
+    "allow-start-local",
     "allow-open-server",
     "allow-secrets-get",
     "allow-secrets-set",

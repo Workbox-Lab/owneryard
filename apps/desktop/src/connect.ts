@@ -1,5 +1,5 @@
 /** What the shell does after the user picks a mode. */
-export type NextStep = "picker" | "navigate" | "offline" | "local-unavailable";
+export type NextStep = "picker" | "navigate" | "offline" | "local";
 
 export type HealthReport = {
   ok: boolean;
@@ -39,8 +39,20 @@ export type OfflineView = {
 export const OFFLINE_NOTICE =
   "offline. Approve and propose stay off until the server answers.";
 
-export const LOCAL_NOTICE =
-  "Local mode is not in this version. Connect to a server to sign in.";
+/** Notice for a running loopback sidecar, or the supervisor error. */
+export function localNotice(report: {
+  running: boolean;
+  url: string;
+  error: string;
+}): string {
+  if (report.error.trim().length > 0) {
+    return report.error;
+  }
+  if (report.running && report.url.startsWith("http://127.0.0.1:")) {
+    return `Local books are on ${report.url}.`;
+  }
+  return "The local backend did not start.";
+}
 
 /**
  * Reads a `GET /api/health` body. Sign-in stays closed unless this is ok.
@@ -178,7 +190,7 @@ export function nextStep(input: {
   online: boolean;
 }): NextStep {
   if (input.requested === "local") {
-    return "local-unavailable";
+    return "local";
   }
   const healthy = input.health !== null && mayOpenSignIn(input.health);
   if (!healthy || !input.online) {

@@ -51,8 +51,13 @@ and propose stay off. Named secrets are saved with `secrets_get`, `secrets_set`,
 and `secrets_delete`. On Linux they go to Secret Service when that service is
 running, and otherwise to a passphrase-encrypted file. The shell cannot list
 every secret. Optional browser sign-in opens the system browser and accepts a
-callback at `{product name, lowercased}://auth/callback`. Local mode and signing
-are later milestones. The choice of a remote page over a bundled UI is in
+callback at `{product name, lowercased}://auth/callback`. Local mode starts a
+loopback sidecar with `node` and `packages/local-backend`. That process serves
+proposals, the audit chain, and a job table on `127.0.0.1`. It does not start a
+ledger container. `pnpm --filter @tallyhand/local-backend sea` runs
+`node --build-sea`; the blob cannot see PGlite's wasm, so the shell does not
+launch that binary. Signing is a later milestone. The choice of a remote page
+over a bundled UI is in
 [docs/desktop-connect-spike.md](docs/desktop-connect-spike.md).
 
 ## Docker quickstart
@@ -177,8 +182,8 @@ has to create those labels.
   after the open questions in the build plan are answered.
 - The MCP Apps proposal card is `ui://tallyhand/proposal-card`. Approve on that
   card asks the host to call `approve_proposal`.
-- A desktop app that reuses this web UI, in Connect and Local modes. Not in this
-  release.
+- Connect mode loads a server in the desktop window. Local mode keeps books on
+  this computer. The window does not bundle the web UI.
 
 ## Develop
 

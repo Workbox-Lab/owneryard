@@ -12,9 +12,24 @@ export function loadConnection(): Promise<Connection> {
   return invoke<Connection>("load_connection");
 }
 
-/** Records that the user asked for local mode. No sidecar is started. */
+/** Records that the user asked for local mode. */
 export function chooseLocal(): Promise<Connection> {
   return invoke<Connection>("choose_local");
+}
+
+export type LocalReport = {
+  running: boolean;
+  url: string;
+  logPath: string;
+  error: string;
+};
+
+/**
+ * Starts the loopback sidecar and stops it when the shell quits.
+ * The token stays in the shell. This report does not include it.
+ */
+export function startLocal(): Promise<LocalReport> {
+  return invoke<LocalReport>("start_local");
 }
 
 /**

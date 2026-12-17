@@ -38,7 +38,7 @@ snapshot command only stores truncated screen text.
 
 ## What this milestone does not do
 
-Local mode shows the choice and saves it. It does not start a sidecar. Secrets
+Local mode starts a loopback sidecar for this computer's books. Secrets
 are not written into the config file. There is no updater and no code signing.
 macOS and Windows were not built on this machine. On Linux,
 WebKitGTK's `Intl` can group currency differently from the Chromium page for
