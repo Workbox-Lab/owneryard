@@ -52,8 +52,12 @@ the audit log, and the approve buttons stay hidden. `apps/worker` runs the
 background jobs: media download, slip extraction, speech-to-text, bank-file
 parsing, proposal expiry, post-commit verification, and deadline reminders. A
 reminder is recorded and is not sent. Returns are not filed. The job tests do
-not need Redis. Start it with `BETTER_AUTH_SECRET` set (at least 32 characters)
-and `pnpm --filter @tallyhand/web dev`. The component gallery is still
+not need Redis. `apps/whatsapp` checks the webhook signature, keeps one copy of
+each message id, and links a number when the code arrives from that number. An
+unknown number gets one fixed reply. Status events store the pricing category
+and type. Replies are recorded from fixtures. Nothing is sent to a network.
+Start it with `BETTER_AUTH_SECRET` set (at least 32 characters) and
+`pnpm --filter @tallyhand/web dev`. The component gallery is still
 `pnpm --filter @tallyhand/ui-library gallery`.
 
 ## Prerequisites
