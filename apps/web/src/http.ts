@@ -12,6 +12,7 @@ import {
   ensureOwner,
   publicSettings,
   readSession,
+  type AgentApprovalMode,
   type ModelFields,
   type SessionUser,
   type TeamRole,
@@ -257,6 +258,13 @@ export async function putSettings(
     }
     app.settings.team = team;
   }
+  if (body.agent_approval_mode !== undefined) {
+    const mode = approvalMode(body.agent_approval_mode);
+    if (mode instanceof Response) {
+      return mode;
+    }
+    app.agentApprovalMode = mode;
+  }
   return json(publicSettings(app));
 }
 
@@ -400,6 +408,23 @@ function teamOf(
     members.push({ email: body.email, role });
   }
   return members;
+}
+
+function approvalMode(value: unknown): AgentApprovalMode | Response {
+  switch (value) {
+    case "out_of_band":
+    case "elicitation":
+    case "mcp_app":
+      return value;
+    default:
+      return json(
+        {
+          error:
+            "agent_approval_mode must be out_of_band, elicitation, or mcp_app",
+        },
+        400,
+      );
+  }
 }
 
 function roleOf(value: unknown): TeamRole | undefined {

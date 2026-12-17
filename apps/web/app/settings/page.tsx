@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 
@@ -15,6 +16,7 @@ type Settings = {
   ledger: { baseUrl: string; apiKeyLast4: string | null };
   models: { chat: ModelRoute; vision: ModelRoute };
   team: { email: string; role: string }[];
+  agentApprovalMode: "out_of_band" | "elicitation" | "mcp_app";
 };
 
 const emptyRoute: ModelRoute = {
@@ -35,6 +37,9 @@ export default function SettingsPage() {
   const [team, setTeam] = useState<{ email: string; role: string }[]>([]);
   const [memberEmail, setMemberEmail] = useState("");
   const [memberRole, setMemberRole] = useState("staff");
+  const [approvalMode, setApprovalMode] = useState<
+    "out_of_band" | "elicitation" | "mcp_app"
+  >("out_of_band");
   const [notice, setNotice] = useState("");
 
   useEffect(() => {
@@ -49,6 +54,7 @@ export default function SettingsPage() {
         setChat(body.models.chat);
         setVision(body.models.vision);
         setTeam(body.team);
+        setApprovalMode(body.agentApprovalMode);
       });
   }, [signedIn]);
 
@@ -69,6 +75,7 @@ export default function SettingsPage() {
         },
         models: { chat, vision },
         team,
+        agent_approval_mode: approvalMode,
       }),
     });
     if (!response.ok) {
@@ -119,6 +126,29 @@ export default function SettingsPage() {
         <h2>Models</h2>
         <RouteFields label="Chat" value={chat} onChange={setChat} />
         <RouteFields label="Vision" value={vision} onChange={setVision} />
+        <h2>Agent approval</h2>
+        <p>
+          <Link href="/clients">OAuth clients</Link>
+        </p>
+        <label htmlFor="approval-mode">How an external agent may approve</label>
+        <select
+          id="approval-mode"
+          value={approvalMode}
+          onChange={(event) => {
+            const value = event.target.value;
+            if (
+              value === "out_of_band" ||
+              value === "elicitation" ||
+              value === "mcp_app"
+            ) {
+              setApprovalMode(value);
+            }
+          }}
+        >
+          <option value="out_of_band">out of band</option>
+          <option value="elicitation">elicitation</option>
+          <option value="mcp_app">mcp app</option>
+        </select>
         <h2>Team</h2>
         <ul>
           {team.map((member) => (

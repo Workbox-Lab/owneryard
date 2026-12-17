@@ -67,13 +67,14 @@ Details, backups, and the fictional demo seed are in
 
 ## Connect an agent
 
-The standalone MCP server in this release is an in-memory host. It does not open
-Postgres and it does not hold the Bigcapital key. Approve ledger changes in the
-web app. Remote OAuth is not in this release.
+The standalone MCP server is an in-memory host. It does not open Postgres and it
+does not hold the Bigcapital key. The public resource is the web app's `/mcp`,
+with OAuth 2.1 and PKCE. Approve ledger changes in the web app unless that
+business enables in-agent approval.
 
 ```bash
 pnpm --filter @tallyhand/mcp build
-LEDGER_CURRENCY=ZAR ORG_NAME="Thandi Signs" MCP_ROLE=owner node apps/mcp/dist/stdio.js
+LEDGER_CURRENCY=ZAR ORG_NAME="Thandi Signs" MCP_ROLE=owner npx owneryard-mcp
 ```
 
 HTTP is `http://mcp:3100/mcp` on the compose network, with
@@ -113,7 +114,7 @@ is not tax advice: [docs/faq.md](docs/faq.md).
 | Web app, WhatsApp bot with your own WhatsApp account             | Yes                                         | Yes, and the hosted edition can provide the number             |
 | Bigcapital adapter, CSV/OFX import, slip reading with your model | Yes                                         | Yes, models included up to a cap that is not set               |
 | VAT201 and EMP201 drafts, deadline reminders                     | Yes                                         | Yes                                                            |
-| Remote MCP with OAuth, and stdio                                 | Planned in this repo                        | Same                                                           |
+| Public MCP OAuth on `/mcp`, and stdio (`npx owneryard-mcp`)      | Yes. The standalone process is in-memory    | Same                                                           |
 | Desktop app, Connect and Local                                   | Planned, MIT, no desktop-only paid features | Connect to hosted                                              |
 | Live bank feeds                                                  | No                                          | Planned                                                        |
 | SARS submission                                                  | No                                          | Later, if SARS allows the interface and the return is in scope |
@@ -154,7 +155,7 @@ has to create those labels.
   that code is written.
 - Bank feeds, payroll calculation, and SARS submission, on the hosted edition,
   after the open questions in the build plan are answered.
-- Remote MCP with OAuth.
+- An MCP Apps proposal card. Not in this release.
 - A desktop app that reuses this web UI, in Connect and Local modes. Not in this
   release.
 

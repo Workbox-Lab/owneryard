@@ -19,6 +19,7 @@ export function getWebApp(): Promise<WebApp> {
   }
   const baseURL = process.env.APP_BASE_URL?.trim() || "http://127.0.0.1:3314";
   const otpFile = process.env.WEB_OTP_FILE?.trim();
+  const mcpResource = process.env.MCP_PUBLIC_URL?.trim();
   const created = createWebApp({
     baseURL,
     secret,
@@ -27,6 +28,9 @@ export function getWebApp(): Promise<WebApp> {
         ? invoiceLlm(activePack)
         : unconfiguredLlm(),
     ...(otpFile !== undefined && otpFile.length > 0 ? { otpFile } : {}),
+    ...(mcpResource !== undefined && mcpResource.length > 0
+      ? { mcpResource }
+      : {}),
   });
   holder[KEY] = created;
   return created;

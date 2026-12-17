@@ -16,9 +16,13 @@ import {
 import { createMemoryLedger } from "@tallyhand/ledger";
 import type { Llm } from "@tallyhand/llm";
 import { buildServer, type CallerContext } from "@tallyhand/mcp-server";
+import { cimd } from "@better-auth/cimd";
+import { fetchClientMetadataResource } from "@better-auth/cimd/node";
+import { mcp } from "@better-auth/mcp";
 import { betterAuth } from "better-auth";
 import { memoryAdapter } from "better-auth/adapters/memory";
 import { emailOTP } from "better-auth/plugins/email-otp";
+import { jwt } from "better-auth/plugins";
 import { organization } from "better-auth/plugins/organization";
 
 import { activePack } from "./active-pack";
@@ -49,10 +53,13 @@ export type SettingsState = {
   team: TeamMember[];
 };
 
+export type AgentApprovalMode = "out_of_band" | "elicitation" | "mcp_app";
+
 export type PublicSettings = {
   ledger: { baseUrl: string; apiKeyLast4: string | null };
   models: { chat: ModelFields; vision: ModelFields };
   team: TeamMember[];
+  agentApprovalMode: AgentApprovalMode;
 };
 
 export type SessionUser = {
@@ -77,6 +84,8 @@ export type WebApp = {
   documents: Map<string, StoredSlip>;
   returns: Map<string, StoredReturn>;
   books: WebBooks;
+  mcpResource: string;
+  agentApprovalMode: AgentApprovalMode;
 };
 
 export type WebOptions = {
@@ -84,6 +93,15 @@ export type WebOptions = {
   secret: string;
   llm: Llm;
   otpFile?: string;
+  /** Audience for public MCP access tokens. Defaults to `{baseURL}/mcp`. */
+  mcpResource?: string;
+  /** Replaces the CIMD network fetch. Tests pass a scripted document. */
+  fetchClientMetadata?: (
+    input: RequestInfo | URL,
+    init?: RequestInit,
+  ) => Promise<Response>;
+  /** Overrides the default request rate limit. Tests turn it off. */
+  rateLimit?: { enabled: boolean };
 };
 
 function createAuth(options: WebOptions, mailbox: Map<string, string>) {
@@ -91,6 +109,9 @@ function createAuth(options: WebOptions, mailbox: Map<string, string>) {
     baseURL: options.baseURL,
     secret: options.secret,
     trustedOrigins: [options.baseURL],
+    ...(options.rateLimit !== undefined
+      ? { rateLimit: options.rateLimit }
+      : {}),
     database: memoryAdapter({
       user: [],
       session: [],
@@ -99,9 +120,19 @@ function createAuth(options: WebOptions, mailbox: Map<string, string>) {
       organization: [],
       member: [],
       invitation: [],
+      jwks: [],
+      oauthClient: [],
+      oauthAccessToken: [],
+      oauthRefreshToken: [],
+      oauthConsent: [],
+      oauthResource: [],
+      oauthClientResource: [],
+      oauthClientAssertion: [],
     }),
+    disabledPaths: ["/token"],
     plugins: [
       emailOTP({
+        rateLimit: { window: 60, max: 30 },
         async sendVerificationOTP({ email, otp }) {
           mailbox.set(email, otp);
           if (options.otpFile !== undefined && options.otpFile.length > 0) {
@@ -114,8 +145,27 @@ function createAuth(options: WebOptions, mailbox: Map<string, string>) {
         },
       }),
       organization(),
+      jwt({ disableSettingJwtHeader: true }),
+      mcp({
+        loginPage: "/sign-in",
+        consentPage: "/consent",
+        resource: mcpResource(options),
+        scopes: ["openid", "profile", "email", "offline_access"],
+      }),
+      cimd({
+        fetchClientMetadataResource:
+          options.fetchClientMetadata ?? fetchClientMetadataResource,
+        metadataProfile: "mcp-2026-07-28",
+      }),
     ],
   });
+}
+
+function mcpResource(options: WebOptions): string {
+  if (options.mcpResource !== undefined) {
+    return options.mcpResource;
+  }
+  return new URL("/mcp", options.baseURL).href;
 }
 
 /** In-memory books, auth, and one MCP client. Tests construct their own. */
@@ -201,6 +251,8 @@ export async function createWebApp(options: WebOptions): Promise<WebApp> {
       expenseAccountId: expenseAccount.id,
       bankAccountId: bankAccount.id,
     },
+    mcpResource: mcpResource(options),
+    agentApprovalMode: "out_of_band",
   };
 }
 
@@ -285,6 +337,7 @@ export function publicSettings(app: WebApp): PublicSettings {
       vision: { ...app.settings.vision },
     },
     team: app.settings.team.map((member) => ({ ...member })),
+    agentApprovalMode: app.agentApprovalMode,
   };
 }
 
