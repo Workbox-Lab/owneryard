@@ -1,8 +1,20 @@
-# Demo assets
+# Docs
 
-Put a short looping GIF or muted screen recording here as `demo.gif`, then
-copy the same file to `../site/demo.gif` so the landing page and the README
-show the same demo.
+These pages are the documentation. This repository does not publish a site
+from them.
 
-Keep it under about 15 seconds and a few megabytes. Show the one headline
-task, not a tour of every screen.
+- [Self-hosting](self-hosting.md)
+- [WhatsApp setup](whatsapp.md)
+- [Connect an MCP agent](mcp.md)
+- [VAT201 drafts and limits](vat201.md)
+- [Model providers](models.md)
+- [Security and POPIA](security.md)
+- [FAQ](faq.md)
+- [Demo GIF script](demo-gifs.md)
+
+Launch drafts for Francois are in [launch](launch/checklist.md). They are not
+posted from this repository.
+
+The four demo recordings are not in the repository. Follow
+[demo-gifs.md](demo-gifs.md). Do not drop a real customer's books into a
+recording.

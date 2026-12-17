@@ -7,7 +7,11 @@ import { zaPack } from "@tallyhand/country-za";
 import { openDatabase } from "./client.js";
 import { migrateDown, migrateUp } from "./migrate.js";
 import { createRepositories } from "./repositories.js";
-import { seedBusiness } from "./seed.js";
+import {
+  fictionalDemoBusiness,
+  seedBusiness,
+  seedDemoBusiness,
+} from "./seed.js";
 
 const databaseUrl =
   process.env.DATABASE_URL ??
@@ -76,6 +80,33 @@ describe("migrations", () => {
         stepUpMinor: 5_000_000n,
         owner: { email: "owner@example.com", name: "Owner" },
       });
+      const demo = await seedDemoBusiness(database.db, zaPack);
+      const demoBusiness = await repos.businesses.getById(demo.businessId);
+      expect(demo.created).toBe(true);
+      expect(demoBusiness?.name).toBe(fictionalDemoBusiness.businessName);
+      expect(demoBusiness?.legalName).toBe(fictionalDemoBusiness.legalName);
+      expect(demoBusiness?.vatNumber).toBe(fictionalDemoBusiness.vatNumber);
+      expect(demoBusiness?.vatCategory).toBe(fictionalDemoBusiness.vatCategory);
+      expect(demoBusiness?.currency).toBe(zaPack.currency);
+      const staff = await repos.users.getByEmail(
+        fictionalDemoBusiness.staff.email,
+      );
+      const accountant = await repos.users.getByEmail(
+        fictionalDemoBusiness.accountant.email,
+      );
+      if (staff === null || accountant === null) {
+        throw new Error("Demo members were not inserted");
+      }
+      expect(
+        (await repos.memberships.get(staff.id, demo.businessId))?.role,
+      ).toBe("staff");
+      expect(
+        (await repos.memberships.get(accountant.id, demo.businessId))?.role,
+      ).toBe("accountant");
+      const again = await seedDemoBusiness(database.db, zaPack);
+      expect(again.created).toBe(false);
+      expect(again.businessId).toBe(demo.businessId);
+
       const launchedCodes = await repos.taxCodes.list(launched.businessId);
       expect(launchedCodes.map((row) => row.code).sort()).toEqual(
         zaPack

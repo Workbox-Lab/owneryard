@@ -1,7 +1,7 @@
 # Contributing to Owneryard
 
 Thank you for helping. This project is maintained by
-[Workbox Lab]({{PRODUCTS_INDEX_URL}}). We want the path from "I noticed
+[Workbox Lab](https://github.com/Workbox-Lab). We want the path from "I noticed
 something" to a merged change to be short and clear.
 
 ## Ground rules
@@ -14,8 +14,13 @@ something" to a merged change to be short and clear.
 
 ## Find something to do
 
-1. Search [open issues]({{REPO_URL}}/issues) before filing a new one.
-2. Look for labels `good first issue` and `help wanted`.
+1. Search [open issues](https://github.com/Workbox-Lab/owneryard/issues) before
+   filing a new one.
+2. Look for labels `good first issue` and `help wanted`. A bank CSV or OFX
+   profile, with a fixture that contains no real account data, is the kind of
+   change those labels are for. Use the "Bank export profile" issue template.
+   The label definitions are in `labels.json`. They have to exist on GitHub
+   before the template can apply them.
 3. Comment on the issue if you want to work on it, so nobody duplicates the
    effort.
 

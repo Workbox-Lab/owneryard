@@ -1,0 +1,34 @@
+name: Bank export profile
+description: Add or fix a CSV or OFX layout for one bank
+labels: ["good first issue", "help wanted"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Bank layouts live in `packages/bank-import` as data. A new profile
+        should ship with an anonymised fixture you are allowed to commit.
+        Do not paste a real statement, account number, or customer name.
+  - type: input
+    id: bank
+    attributes:
+      label: Bank and account type
+      description: For example the bank name and whether the export is from a business account.
+    validations:
+      required: true
+  - type: dropdown
+    id: format
+    attributes:
+      label: File format
+      options:
+        - CSV
+        - OFX
+        - Other
+    validations:
+      required: true
+  - type: textarea
+    id: columns
+    attributes:
+      label: Columns or OFX fields
+      description: Header names only. Replace amounts and descriptions with invented samples.
+    validations:
+      required: true

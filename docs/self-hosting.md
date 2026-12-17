@@ -102,3 +102,18 @@ server's local time:
 
 Keep the backup directory on another disk. These scripts do not upload
 anywhere.
+
+## Fictional demo business
+
+After migrations, this inserts an invented signage shop, a staff member, and
+an accountant. It does not insert customers, invoices, slips, or bank lines.
+The tax number `DEMO-NOT-A-VAT-NUMBER` is not a registration.
+
+```bash
+pnpm --filter @tallyhand/db build
+pnpm --filter @tallyhand/db db:seed
+```
+
+Running it again keeps the same business. The web shell still signs in with an
+email code and, in this release, keeps its own in-memory books. The seed is
+the database row for demos. It is not a copy of anyone's books.

@@ -6,92 +6,181 @@ SMEs. Ask, review, approve. Web, WhatsApp, or any MCP agent.
 An open, self-hostable alternative to QuickBooks and Xero for SA small
 businesses, built around approvals, VAT201 drafts and WhatsApp slips.
 
-Owneryard is the product name. It lives in `PRODUCT_NAME` in
-[`packages/config`](packages/config). This repository is MIT. Bigcapital is a
-separate AGPL-3.0 program. `docker/compose.bigcapital.yml` only pulls its
-published images. Owneryard does not include or modify its code. See
-[NOTICE.md](NOTICE.md) and [docs/self-hosting.md](docs/self-hosting.md).
+You ask for an invoice, send a slip, or ask how the month went. Owneryard builds
+the screen for that job. A change to the books is a preview until someone who is
+allowed to taps **Approve**. The action is written to a hash chain. The same
+tools are available in the web app, on WhatsApp, and through MCP. The ledger is
+Bigcapital, running as a separate service. This repository is MIT.
 
-`packages/core` keeps money as integer minor units and does not name a currency.
-Rand formatting, 15% VAT, tax codes, and SA invoice rules live in
-`packages/country-za`. `packages/db` stores those amounts as integer minor
-units. The schema does not name a currency or a tax code; a seed copies them
-from a country pack. A proposal stays pending until an authorized approval, and
-the audit log is a hash chain. `packages/ledger` is the ledger port: an
-in-memory adapter that stores integer minor units and takes its currency and tax
-rates from the caller. `packages/ledger-bigcapital` is an HTTP adapter for an
-unmodified Bigcapital server. `packages/mcp-server` registers the MCP tools and
-filters them by role. Write tools return proposals and do not post to the ledger
-until a person approves. `import_bank_csv` parses CSV and OFX in
-`packages/bank-import` and still only creates a proposal. Bank layouts,
-including the South African ones, are data, so another country can add profiles
-without rewriting the parser. `packages/llm` sends chat, vision, and
-transcription through OpenAI-compatible, Anthropic, or Ollama routes. Model ids
-and keys stay in configuration. `packages/extract` turns a slip into structured
-fields and checks confidence and totals. VAT rates and the fuel zero-rating rule
-live in `packages/country-za`. That package also drafts VAT201 on an invoice
-basis and EMP201 from payroll totals the caller types, and it moves those due
-dates off weekends and the 2026–2027 public holidays. Nothing is sent to SARS.
-`packages/agent` lists tools with the MCP client, builds the OpenUI library
-prompt, and streams OpenUI Lang. It parses that text with `createParser`,
-repairs it once, and otherwise stores a fallback screen. Tests use a scripted
-model. The agent does not approve proposals. `packages/ui-library` is the OpenUI
-component library. `ProposalCard` takes only a proposal id and loads the
-canonical preview from the server, so the model does not type amounts. Approve,
-reject, and the other custom actions are delivered to the host. A gallery page
-in that package renders the components. `record_expense_from_slip` still only
-creates a proposal. A live model probe runs only when a key is configured.
-`approve_proposal` and `reject_proposal` are not listed to models. `apps/mcp`
-hosts those tools over Streamable HTTP at `/mcp`, and it ships a stdio command
-named from `PRODUCT_NAME`. The stdio command uses the in-memory ledger. Set
-`LEDGER_CURRENCY` to a 3-letter code. Money on screen goes through the active
-country pack's formatter. `apps/web` is the shell: sign in with an email code,
-ask on the home page, approve in the inbox, and save the ledger, model routes,
-and team under Settings. `/api/mcp-proxy` only forwards read-only tools. The
-invoice-by-chat check uses a scripted model. Slip review, bank import review,
-VAT201, and EMP201 are pages in the same shell. An accountant sees reports and
-the audit log, and the approve buttons stay hidden. `apps/worker` runs the
-background jobs: media download, slip extraction, speech-to-text, bank-file
-parsing, proposal expiry, post-commit verification, and deadline reminders. A
-reminder is recorded and is not sent. Returns are not filed. The job tests do
-not need Redis. `apps/whatsapp` checks the webhook signature, keeps one copy of
-each message id, and links a number when the code arrives from that number. An
-unknown number gets one fixed reply. Status events store the pricing category
-and type. Replies are recorded from fixtures. Nothing is sent to a network.
-`packages/wa-cards` renders a proposal card and an edit list from those
-fixtures. An owner tap commits. A staff tap over the limit, and an amount over
-the WhatsApp maximum, say to review on the web. A voice note uses a fake
-transcript. Outside the 24-hour window only a template send is kept. Card state
-is stored in Postgres. The template registry is JSON and is not submitted. Start
-the web app with `BETTER_AUTH_SECRET` set (at least 32 characters) and
-`pnpm --filter @tallyhand/web dev`. The component gallery is still
-`pnpm --filter @tallyhand/ui-library gallery`.
+The product name lives in `PRODUCT_NAME` in
+[`packages/config`](packages/config). It stays Owneryard. Packages stay in the
+`@tallyhand` scope.
 
-## Prerequisites
+The four demo recordings are not in the tree yet. The shot list, using the
+fictional shop Thandi Signs only, is [docs/demo-gifs.md](docs/demo-gifs.md).
 
-- Node.js `>=26.14 <27` (26.14.0)
-- pnpm 12.28.0 (`packageManager` in `package.json`)
+## How it works
 
-## Scripts
+```mermaid
+flowchart LR
+  ask[Ask in the web app, WhatsApp, or an MCP client]
+  preview[Preview card]
+  approve[Person approves]
+  books[Bigcapital ledger]
+  ask --> preview --> approve --> books
+```
+
+The model can propose. It cannot approve, and it is not given the approve tools.
+The card loads the stored preview from the server, so the model does not type
+the amount. Staff can approve up to a limit. An accountant can read reports and
+the audit log.
+
+## Docker quickstart
+
+Postgres 18.7, Redis 8, the web app, MCP, and the worker:
 
 ```bash
+cp .env.example .env
+# Set POSTGRES_PASSWORD, MASTER_KEY, BETTER_AUTH_SECRET,
+# INTERNAL_JWT_SECRET, and MCP_TOKEN.
+# Write that same password into DATABASE_URL. env_file does not expand ${...}.
+docker compose --env-file .env -f docker/compose.yml up -d
 pnpm install
-pnpm check
 pnpm tallyhand setup
 ```
 
 `pnpm tallyhand setup` runs migrations, creates the owner, asks for the
 Bigcapital URL and API key, checks `GET /api/organization/current`, and seeds
-South African tax rates and accounts. Self-host commands, the optional
-Bigcapital and Ollama compose files, and backups are in
+South African tax rates and accounts. If that organisation is not ZAR, it stops
+before those ledger writes.
+
+Optional files, still pinned, still separate:
+
+```bash
+docker compose --env-file .env -f docker/compose.yml -f docker/compose.bigcapital.yml --env-file docker/bigcapital.env up -d
+docker compose --env-file .env -f docker/compose.yml --profile whatsapp up -d
+docker compose --env-file .env -f docker/compose.yml -f docker/compose.ollama.yml up -d
+```
+
+Details, backups, and the fictional demo seed are in
 [docs/self-hosting.md](docs/self-hosting.md).
 
-`pnpm check` runs lint, typecheck, unit tests, and build.
+## Connect an agent
+
+The standalone MCP server in this release is an in-memory host. It does not open
+Postgres and it does not hold the Bigcapital key. Approve ledger changes in the
+web app. Remote OAuth is not in this release.
+
+```bash
+pnpm --filter @tallyhand/mcp build
+LEDGER_CURRENCY=ZAR ORG_NAME="Thandi Signs" MCP_ROLE=owner node apps/mcp/dist/stdio.js
+```
+
+HTTP is `http://mcp:3100/mcp` on the compose network, with
+`Authorization: Bearer <MCP_TOKEN>`. Steps for Claude Desktop and the limit on
+hosted ChatGPT connectors are in [docs/mcp.md](docs/mcp.md).
+
+## Approvals
+
+A write tool returns a proposal. The preview hash is stored with it. Approval
+sends that hash again. The role and the channel have to allow it. Over the staff
+limit, or over the WhatsApp maximum, the reply is to review it on the web. The
+audit log is append-only.
+
+## South African features
+
+These live in `packages/country-za`, not in the database schema:
+
+- 15% VAT, and tax codes for standard, zero-rated, exempt, and non-supplies, on
+  both the sales and the input side
+- Rand formatting
+- Tax-invoice checks, including the R5 000 and R50 evidence lines
+- A VAT201 draft on the invoice basis, with blockers when the evidence is not
+  enough, and an EMP201 draft from payroll totals you type
+- Due dates moved off weekends and the 2026–2027 public holidays in the pack
+- CSV and OFX import profiles for South African banks
+
+Nothing is sent to SARS. Fuel-levy goods such as petrol and diesel are
+zero-rated in the guide this project read, so the demo slip is a hardware store,
+not fuel. Limits and the citation are in [docs/vat201.md](docs/vat201.md). This
+is not tax advice: [docs/faq.md](docs/faq.md).
+
+## Open core
+
+| Capability                                                       | MIT, self-host                              | Hosted SA edition                                              |
+| ---------------------------------------------------------------- | ------------------------------------------- | -------------------------------------------------------------- |
+| MCP tools, approvals, audit log, roles                           | Yes                                         | Yes                                                            |
+| Web app, WhatsApp bot with your own WhatsApp account             | Yes                                         | Yes, and the hosted edition can provide the number             |
+| Bigcapital adapter, CSV/OFX import, slip reading with your model | Yes                                         | Yes, models included up to a cap that is not set               |
+| VAT201 and EMP201 drafts, deadline reminders                     | Yes                                         | Yes                                                            |
+| Remote MCP with OAuth, and stdio                                 | Planned in this repo                        | Same                                                           |
+| Desktop app, Connect and Local                                   | Planned, MIT, no desktop-only paid features | Connect to hosted                                              |
+| Live bank feeds                                                  | No                                          | Planned                                                        |
+| SARS submission                                                  | No                                          | Later, if SARS allows the interface and the return is in scope |
+| Payroll calculation                                              | No                                          | Later                                                          |
+| Managed backups, uptime, SA residency                            | No                                          | Planned                                                        |
+| Accountant access                                                | Read-only role                              | Practice view is the paid edition                              |
+| Support                                                          | Community                                   | Paid edition                                                   |
+
+Hosted prices are not decided and are not listed here. Paid code belongs in a
+separate private repository. This repo keeps the extension points, not that
+code.
+
+## Bigcapital
+
+Bigcapital is a separate AGPL-3.0 program. `docker/compose.bigcapital.yml` only
+pulls its published images at `v0.25.52`. Owneryard does not include or modify
+Bigcapital's code. There is no Watchtower service in that file. See
+[NOTICE.md](NOTICE.md).
+
+## Security
+
+Report a vulnerability to team@workboxlab.com. Do not open a public issue for a
+secret. Policy: [SECURITY.md](SECURITY.md). Design notes, including POPIA for a
+future hosted service: [docs/security.md](docs/security.md).
+
+## Contributing
+
+[CONTRIBUTING.md](CONTRIBUTING.md) and the
+[Code of Conduct](CODE_OF_CONDUCT.md). A useful first change is a bank export
+profile with an anonymised fixture. The issue template is "Bank export profile".
+Labels are listed in `labels.json`. Someone with access to the GitHub repo still
+has to create those labels.
+
+## Roadmap
+
+- Kenya, as a future country pack: eTIMS, M-Pesa statement import, and that
+  country's VAT. It is not started. Those facts have to be checked before any of
+  that code is written.
+- Bank feeds, payroll calculation, and SARS submission, on the hosted edition,
+  after the open questions in the build plan are answered.
+- Remote MCP with OAuth.
+- A desktop app that reuses this web UI, in Connect and Local modes. Not in this
+  release.
+
+## Develop
+
+- Node.js `>=26.14 <27` (26.14.0)
+- pnpm 12.28.0 (`packageManager` in `package.json`)
+
+```bash
+pnpm install
+pnpm check
+pnpm tallyhand setup
+pnpm --filter @tallyhand/db build && pnpm --filter @tallyhand/db db:seed
+```
+
+`pnpm check` runs lint, typecheck, unit tests, and build. On pnpm 12, `pnpm ci`
+is a clean frozen install, not the check suite.
+
+The web app needs `BETTER_AUTH_SECRET` of at least 32 characters. The sign-in
+code is written to `WEB_OTP_FILE` when that variable is set. This build does not
+send mail. `pnpm --filter @tallyhand/web dev` starts the shell. The component
+gallery is `pnpm --filter @tallyhand/ui-library gallery`.
 
 The Bigcapital contract tests talk to a real server. Start the pinned stack with
 `docker compose -f packages/testing/compose.bigcapital.yml up -d` and leave
 `BIGCAPITAL_URL` unset to use `http://127.0.0.1:3000`. The image tag is pinned.
 It is never `latest`.
 
-On pnpm 12, `pnpm ci` is the package manager's clean frozen install. It does not
-run the checks. Run `pnpm check` locally before opening a pull request.
+There is no GitHub Actions workflow in this repository.
