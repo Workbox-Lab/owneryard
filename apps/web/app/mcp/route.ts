@@ -1,4 +1,5 @@
-import { handlePublicMcp } from "../../src/public-mcp";
+import { handlePublicMcp } from "@tallyhand/server-app";
+
 import { getWebApp } from "../../src/singleton";
 
 export const dynamic = "force-dynamic";

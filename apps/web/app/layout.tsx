@@ -1,10 +1,11 @@
 import { PRODUCT_NAME } from "@tallyhand/config/product";
+import { ShellNav } from "@tallyhand/web-ui";
 import type { ReactNode } from "react";
 
-import { ShellNav } from "./shell";
+import { WebProviders } from "./providers";
 
 import "@tallyhand/ui-library/styles.css";
-import "./globals.css";
+import "@tallyhand/web-ui/styles.css";
 
 export const metadata = {
   title: PRODUCT_NAME,
@@ -15,10 +16,12 @@ export default function RootLayout({ children }: { children: ReactNode }) {
   return (
     <html lang="en">
       <body>
-        <div className="shell">
-          <ShellNav productName={PRODUCT_NAME} />
-          {children}
-        </div>
+        <WebProviders>
+          <div className="shell">
+            <ShellNav productName={PRODUCT_NAME} />
+            {children}
+          </div>
+        </WebProviders>
       </body>
     </html>
   );

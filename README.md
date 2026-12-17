@@ -35,6 +35,13 @@ The card loads the stored preview from the server, so the model does not type
 the amount. Staff can approve up to a limit. An accountant can read reports and
 the audit log.
 
+The browser screens live in `packages/web-ui`. They call an `ApiClient`; the web
+host points that client at the same origin with the cookie session. The HTTP
+handlers live in `packages/server-app`, and `apps/web` mounts them.
+`GET /api/health` is unauthenticated and returns the product name, the package
+version, and the API version. Money on the screens uses the country pack's
+formatter.
+
 ## Docker quickstart
 
 Postgres 18.7, Redis 8, the web app, MCP, and the worker:
