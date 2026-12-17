@@ -1,11 +1,14 @@
+mod deeplink;
 mod health;
 mod origin;
+mod secrets;
 mod store;
 
 use std::path::PathBuf;
 use std::sync::Mutex;
 
 use health::HealthReport;
+use secrets::Vault;
 use store::{ConnectionFile, Mode};
 use tauri::menu::{Menu, MenuItem, Submenu};
 use tauri::webview::PageLoadEvent;
@@ -13,6 +16,7 @@ use tauri::{
     ipc::CapabilityBuilder, AppHandle, Manager, State, WebviewUrl, WebviewWindow,
     WebviewWindowBuilder,
 };
+use tauri_plugin_deep_link::DeepLinkExt;
 use url::Url;
 
 const OFFLINE_JS: &str = include_str!("../scripts/offline.js");
@@ -21,6 +25,10 @@ const SNAPSHOT_JS: &str = include_str!("../scripts/snapshot.js");
 struct AppState {
     path: PathBuf,
     inner: Mutex<ConnectionFile>,
+}
+
+struct SecretState {
+    inner: Mutex<Vault>,
 }
 
 impl AppState {
@@ -33,23 +41,49 @@ impl AppState {
     }
 }
 
+impl SecretState {
+    fn lock(&self) -> std::sync::MutexGuard<'_, Vault> {
+        self.inner.lock().unwrap_or_else(|err| err.into_inner())
+    }
+}
+
 /// Starts the desktop shell. Connect mode is the only mode that opens a server.
 pub fn run() {
     tauri::Builder::default()
+        .plugin(tauri_plugin_deep_link::init())
         .invoke_handler(tauri::generate_handler![
             check_health,
             load_connection,
             choose_local,
             open_server,
-            cache_snapshot
+            cache_snapshot,
+            secrets_get,
+            secrets_set,
+            secrets_delete,
+            secrets_status,
+            secrets_unlock,
+            begin_browser_sign_in
         ])
         .setup(|app| {
             let path = config_file(app.handle())?;
             let loaded = store::load(&path);
             app.manage(AppState {
-                path,
+                path: path.clone(),
                 inner: Mutex::new(loaded),
             });
+            let dir = path
+                .parent()
+                .map(std::path::Path::to_path_buf)
+                .ok_or("The config folder is missing")?;
+            let service = app.config().identifier.clone();
+            let mut vault = secrets::open_vault(&dir, &service);
+            if !vault.locked() {
+                let _ = secrets::ensure_master_key(&mut vault);
+            }
+            app.manage(SecretState {
+                inner: Mutex::new(vault),
+            });
+            register_scheme(app.handle());
             let window =
                 WebviewWindowBuilder::new(app, "main", WebviewUrl::App("index.html".into()))
                     .title("Tallyhand")
@@ -57,6 +91,17 @@ pub fn run() {
                     .initialization_script(OFFLINE_JS)
                     .build()?;
             install_menu(app.handle(), &window)?;
+            let handle = app.handle().clone();
+            if let Ok(Some(urls)) = app.deep_link().get_current() {
+                for url in urls {
+                    accept_deep_link(&handle, url.as_str());
+                }
+            }
+            app.deep_link().on_open_url(move |event| {
+                for url in event.urls() {
+                    accept_deep_link(&handle, url.as_str());
+                }
+            });
             Ok(())
         })
         .on_page_load(|webview, payload| {
@@ -79,6 +124,15 @@ pub fn run() {
 
 #[cfg(test)]
 mod script_tests {
+    #[test]
+    fn registered_commands_have_no_secret_list() {
+        let source = include_str!("../build.rs");
+        assert!(source.contains("secrets_get"));
+        assert!(source.contains("secrets_set"));
+        assert!(source.contains("secrets_delete"));
+        assert!(!source.contains("secrets_list"));
+    }
+
     #[test]
     fn offline_script_disables_approve_and_propose() {
         let script = include_str!("../scripts/offline.js");
@@ -131,6 +185,54 @@ async fn open_server(
 }
 
 #[tauri::command]
+fn secrets_status(state: State<'_, SecretState>) -> secrets::SecretsStatus {
+    state.lock().status()
+}
+
+#[tauri::command]
+fn secrets_unlock(state: State<'_, SecretState>, passphrase: String) -> Result<(), String> {
+    let mut vault = state.lock();
+    vault.unlock(&passphrase).map_err(secrets::public_message)?;
+    secrets::ensure_master_key(&mut vault).map_err(secrets::public_message)?;
+    Ok(())
+}
+
+#[tauri::command]
+fn secrets_get(state: State<'_, SecretState>, name: String) -> Result<String, String> {
+    state.lock().get(&name).map_err(secrets::public_message)
+}
+
+#[tauri::command]
+fn secrets_set(state: State<'_, SecretState>, name: String, secret: String) -> Result<(), String> {
+    state
+        .lock()
+        .set(&name, &secret)
+        .map_err(secrets::public_message)
+}
+
+#[tauri::command]
+fn secrets_delete(state: State<'_, SecretState>, name: String) -> Result<(), String> {
+    state.lock().delete(&name).map_err(secrets::public_message)
+}
+
+#[tauri::command]
+async fn begin_browser_sign_in(
+    state: State<'_, AppState>,
+    url: String,
+    name: String,
+) -> Result<(), String> {
+    let _plan = health::plan_connect(&url).await?;
+    let scheme = deeplink::configured_scheme()?;
+    let target = deeplink::browser_sign_in_target(&url, &scheme)?;
+    {
+        let mut file = state.lock();
+        let _pattern = store::activate(&mut file, &url, &name)?;
+        state.persist(&file)?;
+    }
+    deeplink::open_browser(&target)
+}
+
+#[tauri::command]
 fn cache_snapshot(
     window: WebviewWindow,
     state: State<'_, AppState>,
@@ -141,6 +243,43 @@ fn cache_snapshot(
     store::remember(&mut file, screens, current.as_str())?;
     state.persist(&file)?;
     Ok(())
+}
+
+fn register_scheme(app: &AppHandle) {
+    #[cfg(target_os = "linux")]
+    if let Ok(scheme) = deeplink::configured_scheme() {
+        if let Err(err) = app.deep_link().register(scheme) {
+            eprintln!("deep link scheme was not registered: {err}");
+        }
+    }
+    let _ = app;
+}
+
+/// Brings the webview back to the saved server. The callback query is dropped.
+fn accept_deep_link(app: &AppHandle, raw: &str) {
+    let Ok(scheme) = deeplink::configured_scheme() else {
+        return;
+    };
+    if deeplink::accept_callback(&scheme, raw).is_err() {
+        return;
+    }
+    let (pattern, server) = {
+        let state = app.state::<AppState>();
+        let file = state.lock();
+        (file.allowed_pattern.clone(), file.active_server())
+    };
+    let Some(server) = server else {
+        return;
+    };
+    if let Some(pattern) = pattern {
+        let _ = grant_origin(app, &pattern);
+    }
+    let Ok(target) = deeplink::return_url(&server) else {
+        return;
+    };
+    if let Some(window) = app.get_webview_window("main") {
+        let _ = window.navigate(target);
+    }
 }
 
 /// Remote capability for the active server only. The local shell is excluded.

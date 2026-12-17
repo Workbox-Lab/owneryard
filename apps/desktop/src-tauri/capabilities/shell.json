@@ -8,6 +8,12 @@
     "allow-check-health",
     "allow-load-connection",
     "allow-choose-local",
-    "allow-open-server"
+    "allow-open-server",
+    "allow-secrets-get",
+    "allow-secrets-set",
+    "allow-secrets-delete",
+    "allow-secrets-status",
+    "allow-secrets-unlock",
+    "allow-begin-browser-sign-in"
   ]
 }

@@ -47,8 +47,12 @@ you to connect to a server or to use this computer. Connect mode checks
 `GET /api/health` before it opens the sign-in page, then loads that server in
 the window. Native commands are granted only to that server's origin. When the
 server does not answer, the last read-only screens stay on screen and approve
-and propose stay off. Local mode, the keychain, and signing are later
-milestones. The choice of a remote page over a bundled UI is in
+and propose stay off. Named secrets are saved with `secrets_get`, `secrets_set`,
+and `secrets_delete`. On Linux they go to Secret Service when that service is
+running, and otherwise to a passphrase-encrypted file. The shell cannot list
+every secret. Optional browser sign-in opens the system browser and accepts a
+callback at `{product name, lowercased}://auth/callback`. Local mode and signing
+are later milestones. The choice of a remote page over a bundled UI is in
 [docs/desktop-connect-spike.md](docs/desktop-connect-spike.md).
 
 ## Docker quickstart

@@ -17,6 +17,13 @@
     },
     "windows": []
   },
+  "plugins": {
+    "deep-link": {
+      "desktop": {
+        "schemes": ["owneryard"]
+      }
+    }
+  },
   "bundle": {
     "active": true,
     "targets": ["deb", "appimage"],

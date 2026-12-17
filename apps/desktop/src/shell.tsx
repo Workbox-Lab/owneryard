@@ -2,8 +2,16 @@ import { PRODUCT_NAME } from "@tallyhand/config/product";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { useEffect, useState, type FormEvent } from "react";
 
-import { checkHealth, chooseLocal, loadConnection, openServer } from "./bridge";
+import {
+  beginBrowserSignIn,
+  checkHealth,
+  chooseLocal,
+  loadConnection,
+  openServer,
+} from "./bridge";
+import { browserCallbackUrl } from "./deeplink";
 import { HOSTED_SERVER_URL } from "./hosted-url";
+import { SecretsPanel } from "./secrets-panel";
 import {
   LOCAL_NOTICE,
   launchStep,
@@ -130,6 +138,21 @@ export function Shell() {
     void connectTo(url, name);
   }
 
+  async function onBrowser(): Promise<void> {
+    setPending(true);
+    setNotice("");
+    try {
+      await beginBrowserSignIn(url, profileName(url, name));
+      setNotice(
+        `Finish sign-in in the browser. The app accepts ${browserCallbackUrl()}.`,
+      );
+    } catch (error: unknown) {
+      setNotice(message(error));
+    } finally {
+      setPending(false);
+    }
+  }
+
   async function onLocal(): Promise<void> {
     setPending(true);
     try {
@@ -220,6 +243,13 @@ export function Shell() {
         <button type="submit" disabled={pending}>
           Check server and sign in
         </button>
+        <button
+          type="button"
+          disabled={pending}
+          onClick={() => void onBrowser()}
+        >
+          Sign in with browser
+        </button>
         {pattern !== null ? (
           <p>A successful check limits native commands to {pattern}.</p>
         ) : null}
@@ -234,6 +264,7 @@ export function Shell() {
           {notice}
         </p>
       ) : null}
+      <SecretsPanel />
       {connection.profiles.length > 0 ? (
         <section>
           <h2>Saved servers</h2>

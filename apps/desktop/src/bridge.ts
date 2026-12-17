@@ -24,3 +24,41 @@ export function chooseLocal(): Promise<Connection> {
 export function openServer(url: string, name: string): Promise<void> {
   return invoke("open_server", { url, name });
 }
+
+export interface SecretsStatus {
+  kind: "secret-service" | "file";
+  locked: boolean;
+}
+
+/** Which store is active, and whether the file store still needs a passphrase. */
+export function secretsStatus(): Promise<SecretsStatus> {
+  return invoke<SecretsStatus>("secrets_status");
+}
+
+/** Unlocks the passphrase file and creates the master key if it is missing. */
+export function secretsUnlock(passphrase: string): Promise<void> {
+  return invoke("secrets_unlock", { passphrase });
+}
+
+/** Reads one named secret. There is no command that lists names. */
+export function secretsGet(name: string): Promise<string> {
+  return invoke<string>("secrets_get", { name });
+}
+
+/** Saves one named secret. */
+export function secretsSet(name: string, secret: string): Promise<void> {
+  return invoke("secrets_set", { name, secret });
+}
+
+/** Deletes one named secret. */
+export function secretsDelete(name: string): Promise<void> {
+  return invoke("secrets_delete", { name });
+}
+
+/**
+ * Checks health, then opens the system browser.
+ * The window stays put until the callback returns.
+ */
+export function beginBrowserSignIn(url: string, name: string): Promise<void> {
+  return invoke("begin_browser_sign_in", { url, name });
+}

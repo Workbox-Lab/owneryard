@@ -6,6 +6,12 @@ fn main() {
             "choose_local",
             "open_server",
             "cache_snapshot",
+            "secrets_get",
+            "secrets_set",
+            "secrets_delete",
+            "secrets_status",
+            "secrets_unlock",
+            "begin_browser_sign_in",
         ]),
     ))
     .expect("failed to run tauri-build");
