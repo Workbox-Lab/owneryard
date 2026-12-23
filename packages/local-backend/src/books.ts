@@ -31,6 +31,7 @@ export type LocalBooks = {
   createSetupProposal(): Promise<ProposalRecord>;
   approveProposal(id: string, previewHash: string): Promise<ProposalRecord>;
   readMappings(): Promise<LedgerMappings>;
+  listProposals(): Promise<ProposalRecord[]>;
   readProposal(id: string): Promise<ProposalRecord | null>;
   readAudit(): Promise<AuditLogView>;
   close(): Promise<void>;
@@ -230,6 +231,13 @@ export async function openBooks(
           throw new Error(`Unexpected approval result: ${String(unreachable)}`);
         }
       }
+    },
+    async listProposals() {
+      const rows = await handle.db
+        .select()
+        .from(schema.proposals)
+        .where(eq(schema.proposals.businessId, seeded.businessId));
+      return rows.map((row) => rowToRecord(row));
     },
     async readProposal(id) {
       const row = await readRow(handle.db, id);

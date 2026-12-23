@@ -125,18 +125,19 @@ Connect mode opens a hosted or self-hosted server in the window after
 Offline Bigcapital still needs Docker. Without Docker, connect to a server. The
 file-ledger spike is not wired in.
 
-Local mode starts `node` and `packages/local-backend`. It does not launch the
-Node SEA blob, and the Linux AppImage does not bundle that backend. The window
-stays on the picker after Local is chosen. Ollama is detected at
+Local mode starts a loopback backend and shows **Local books** on the picker.
+The Linux AppImage bundles Node and that backend. It does not launch the Node
+SEA blob. Without Docker, invoice proposals can still be created and approved on
+this computer; they are not posted to Bigcapital. Ollama is detected at
 `127.0.0.1:11434` and is not installed by the app.
 
 A Local update copies `pglite/` and `documents/` only. There is no Back up now
 button. Restore is a manual folder copy after quit.
 
 Linux unsigned AppImage steps, untested macOS and Windows steps, and the current
-Local start failure are in [docs/desktop.md](docs/desktop.md). Release notes use
-[docs/desktop-release-notes.md](docs/desktop-release-notes.md). The desktop shot
-list is [docs/desktop-demo-gifs.md](docs/desktop-demo-gifs.md).
+Local and Connect notes are in [docs/desktop.md](docs/desktop.md). Release notes
+use [docs/desktop-release-notes.md](docs/desktop-release-notes.md). The desktop
+shot list is [docs/desktop-demo-gifs.md](docs/desktop-demo-gifs.md).
 
 ## Open core
 

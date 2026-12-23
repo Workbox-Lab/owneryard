@@ -27,11 +27,39 @@ describe("browser sign-in callback", () => {
     expect(bridge).not.toContain("secrets_list");
     const capability = JSON.parse(
       readFileSync(join(here, "../src-tauri/capabilities/shell.json"), "utf8"),
-    ) as { remote?: unknown; permissions: string[] };
+    ) as { remote?: unknown; local?: boolean; permissions: string[] };
     expect(capability.remote).toBeUndefined();
+    expect(capability.local).toBe(true);
+    expect(capability.permissions).toContain("allow-local-create-proposal");
+    expect(capability.permissions).toContain("allow-local-approve-proposal");
     expect(capability.permissions).toContain("allow-secrets-get");
     expect(capability.permissions).toContain("allow-secrets-set");
     expect(capability.permissions).toContain("allow-secrets-delete");
     expect(capability.permissions).not.toContain("allow-secrets-list");
+    expect(capability.permissions).not.toContain("allow-cache-snapshot");
+  });
+
+  it("packs the local backend into the desktop bundle", () => {
+    const config = JSON.parse(
+      readFileSync(join(here, "../src-tauri/tauri.conf.json"), "utf8"),
+    ) as {
+      build: { beforeBuildCommand: string };
+      bundle: { resources: Record<string, string> };
+    };
+    expect(config.build.beforeBuildCommand).toContain("pack-backend");
+    expect(config.bundle.resources["resources/local-backend/"]).toBe(
+      "local-backend/",
+    );
+    const pack = readFileSync(
+      join(here, "../scripts/pack-local-backend.mjs"),
+      "utf8",
+    );
+    expect(pack).toContain("process.execPath");
+    expect(pack).toContain("deploy");
+    expect(pack).toContain("materializeLinks");
+    expect(pack).toContain("hoistHiddenPackages");
+    const rust = readFileSync(join(here, "../src-tauri/src/lib.rs"), "utf8");
+    expect(rust).not.toContain("tauri.localhost");
+    expect(rust).toContain("ShellHome");
   });
 });

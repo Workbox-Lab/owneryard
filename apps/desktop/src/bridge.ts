@@ -34,6 +34,46 @@ export function startLocal(): Promise<LocalReport> {
   return invoke<LocalReport>("start_local");
 }
 
+export type LocalProposal = {
+  id: string;
+  status: string;
+  previewHash: string;
+  formatted: string;
+  kind: string;
+  ledgerRef: string | null;
+};
+
+export type LocalAudit = {
+  chainValid: boolean;
+  kinds: string[];
+};
+
+/** Lists proposals stored by the loopback backend. */
+export function localListProposals(): Promise<LocalProposal[]> {
+  return invoke<LocalProposal[]>("local_list_proposals");
+}
+
+/** Creates a local proposal. Nothing is posted to an external ledger. */
+export function localCreateProposal(
+  kind: string,
+  totalMinor: number,
+): Promise<LocalProposal> {
+  return invoke<LocalProposal>("local_create_proposal", { kind, totalMinor });
+}
+
+/** Approves a local proposal with the stored preview hash. */
+export function localApproveProposal(
+  id: string,
+  previewHash: string,
+): Promise<LocalProposal> {
+  return invoke<LocalProposal>("local_approve_proposal", { id, previewHash });
+}
+
+/** Reads the local audit chain. */
+export function localReadAudit(): Promise<LocalAudit> {
+  return invoke<LocalAudit>("local_read_audit");
+}
+
 /** Asks loopback Ollama for its version and installed models. */
 export function detectOllama(): Promise<OllamaReport> {
   return invoke<OllamaReport>("detect_ollama");

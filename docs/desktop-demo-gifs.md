@@ -35,9 +35,8 @@ About 20 seconds.
    **Use this computer (local)**.
 2. Press **Check server and sign in**.
 3. Hold on the server sign-in page inside the window.
-4. Do not claim that **Connection → Servers** returns to a working picker.
-   On the Linux run that checked the install guide, that return failed with
-   an ACL notice.
+4. After the server page opens, use **Connection → Servers** and show the
+   picker again. Then use **Open** on the saved server.
 
 ## 2. Connect offline cache
 
@@ -56,12 +55,12 @@ About 20 seconds.
 
 1. On a clean config, press **Use this computer (local)**.
 2. Hold on the notice. On the machine that wrote the install guide, the
-   backend stopped and Docker was denied for that account. Film the notice
-   the running app actually shows.
-3. Scroll to **Local models**. If Ollama is missing or has no model, hold on
+   AppImage started the bundled backend and Docker was denied for that
+   account. Film the notice the running app actually shows.
+3. In **Local books**, create a proposal, approve it, and hold on the
+   committed `local-` ledger ref and the valid audit line. Do not caption
+   that approval as a Bigcapital posting.
+4. Scroll to **Local models**. If Ollama is missing or has no model, hold on
    that explanation. Do not film a model pull.
-4. Do not caption this take as offline books, a bundled sidecar, or a
-   Docker-free ledger.
-
-If a later build starts the local backend and opens books screens, rewrite
-this shot before recording. Do not invent that screen.
+5. Do not caption this take as the full web books screens or a Docker
+   Bigcapital ledger.

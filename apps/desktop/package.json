@@ -7,8 +7,9 @@
     "dev": "vite --host 127.0.0.1 --port 1420",
     "lint": "eslint .",
     "typecheck": "tsc -p tsconfig.json --noEmit",
-    "test": "vitest run && cargo test --manifest-path src-tauri/Cargo.toml",
+    "test": "pnpm --filter @tallyhand/local-backend build && vitest run && cargo test --manifest-path src-tauri/Cargo.toml",
     "build": "vite build",
+    "pack-backend": "node scripts/pack-local-backend.mjs",
     "sign": "node --experimental-strip-types scripts/sign.ts",
     "tauri": "tauri"
   },

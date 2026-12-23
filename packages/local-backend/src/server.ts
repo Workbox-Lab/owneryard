@@ -15,7 +15,6 @@ import {
   openBooks,
   type LocalBooks,
   type LocalLedger,
-  type ProposalRecord,
 } from "./books.js";
 import { startJobWorker } from "./jobs.js";
 import { createLocalMcp } from "./mcp.js";
@@ -131,6 +130,10 @@ async function handle(
     }
     if (request.method === "GET" && path === "/api/ledger/mappings") {
       sendJson(response, 200, await books.readMappings());
+      return;
+    }
+    if (request.method === "GET" && path === "/api/proposals") {
+      sendJson(response, 200, await books.listProposals());
       return;
     }
     if (request.method === "POST" && path === "/api/proposals") {
@@ -316,7 +319,7 @@ function objectField(value: unknown): Record<string, unknown> {
 function sendJson(
   response: ServerResponse,
   status: number,
-  body: ProposalRecord | Record<string, unknown>,
+  body: unknown,
 ): void {
   response.writeHead(status, { "content-type": "application/json" });
   response.end(JSON.stringify(body));

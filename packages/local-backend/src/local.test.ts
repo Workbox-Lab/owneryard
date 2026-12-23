@@ -66,6 +66,14 @@ describe("local mode without Docker", () => {
     expect(created.ledgerRef).toBeNull();
     expect(created.status).toBe("pending");
     expect(created.formatted).toBe(formatZaMoney(100n));
+    const listed = await fetch(`${first.url}/api/proposals`, {
+      headers: auth(token),
+    });
+    expect(listed.status).toBe(200);
+    const proposals = (await listed.json()) as { id: string }[];
+    expect(proposals.map((proposal) => proposal.id)).toContain(created.id);
+    const bare = await fetch(`${first.url}/api/proposals`);
+    expect(bare.status).toBe(401);
     const approvedResponse = await fetch(
       `${first.url}/api/proposals/${created.id}/approve`,
       {

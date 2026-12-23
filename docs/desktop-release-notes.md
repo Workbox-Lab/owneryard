@@ -42,10 +42,12 @@ Point at [desktop.md](desktop.md). Repeat the unsigned warning.
 
 Keep any line that is still true.
 
-- Local mode starts `node` and `packages/local-backend/dist/main.js`. The
-  Node SEA blob is not launched. The AppImage does not bundle that backend.
-- Local mode keeps the window on the picker. It does not open the web books
-  screens.
+- The Linux AppImage bundles Node and the local backend. A checkout run
+  still uses the repository backend. The Node SEA blob is not launched.
+- Local mode keeps the window on the picker and shows **Local books**. It
+  does not open the full web books screens.
+- Without Docker, a local proposal can be approved with a `local-` ledger
+  ref. That approval is not a Bigcapital posting.
 - Offline Bigcapital needs Docker. There is no file ledger in the desktop
   app.
 - Ollama is not bundled and models are not downloaded.

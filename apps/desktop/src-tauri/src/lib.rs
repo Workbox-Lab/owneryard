@@ -2,6 +2,7 @@ mod backup;
 mod deeplink;
 mod health;
 mod ledger;
+mod local_books;
 mod ollama;
 mod origin;
 mod secrets;
@@ -10,6 +11,7 @@ mod store;
 mod update;
 
 use std::path::PathBuf;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Mutex;
 
 use health::HealthReport;
@@ -35,6 +37,11 @@ struct AppState {
 
 struct SecretState {
     inner: Mutex<Vault>,
+}
+
+struct ShellHome {
+    url: Mutex<Url>,
+    captured: AtomicBool,
 }
 
 impl AppState {
@@ -63,6 +70,10 @@ pub fn run() {
             load_connection,
             choose_local,
             start_local,
+            local_list_proposals,
+            local_create_proposal,
+            local_approve_proposal,
+            local_read_audit,
             detect_ollama,
             load_local_models,
             save_local_models,
@@ -107,6 +118,13 @@ pub fn run() {
                     .inner_size(1100.0, 800.0)
                     .initialization_script(OFFLINE_JS)
                     .build()?;
+            let home = window
+                .url()
+                .map_err(|_| "The shell URL is missing".to_string())?;
+            app.manage(ShellHome {
+                url: Mutex::new(home),
+                captured: AtomicBool::new(false),
+            });
             install_menu(app.handle(), &window)?;
             let handle = app.handle().clone();
             if let Ok(Some(urls)) = app.deep_link().get_current() {
@@ -124,6 +142,12 @@ pub fn run() {
         .on_page_load(|webview, payload| {
             if payload.event() != PageLoadEvent::Finished {
                 return;
+            }
+            if let Some(home) = webview.try_state::<ShellHome>() {
+                if !home.captured.swap(true, Ordering::SeqCst) {
+                    *home.url.lock().unwrap_or_else(|err| err.into_inner()) =
+                        payload.url().clone();
+                }
             }
             let state = webview.state::<AppState>();
             let server = state.lock().active_server();
@@ -202,6 +226,7 @@ async fn start_local(
     let data = data_dir(&app)?;
     let api_key = bigcapital_api_key(&secrets);
     let prep = ledger::prepare(&data, &api_key).await;
+    let resources = app.path().resource_dir().ok();
     let mut report = match sidecar::launch(
         &data,
         &token,
@@ -210,6 +235,7 @@ async fn start_local(
             base_url: prep.base_url.clone(),
             api_key: prep.api_key.clone(),
         },
+        resources.as_deref(),
     )
     .await
     {
@@ -623,10 +649,70 @@ fn show_shell(window: &WebviewWindow) -> Result<(), String> {
 }
 
 fn shell_url(app: &AppHandle) -> Result<Url, String> {
+    if let Some(home) = app.try_state::<ShellHome>() {
+        return Ok(home
+            .url
+            .lock()
+            .unwrap_or_else(|err| err.into_inner())
+            .clone());
+    }
     if let Some(dev) = app.config().build.dev_url.clone() {
         return Ok(dev);
     }
-    Url::parse("http://tauri.localhost/").map_err(|_| "The shell URL is missing".to_string())
+    Err("The shell URL is missing".to_string())
+}
+
+fn local_endpoint(control: &sidecar::Control) -> Result<(String, String), String> {
+    let url = control
+        .url
+        .lock()
+        .unwrap_or_else(|err| err.into_inner())
+        .clone();
+    let token = control
+        .token
+        .lock()
+        .unwrap_or_else(|err| err.into_inner())
+        .clone();
+    if url.is_empty() || token.is_empty() {
+        return Err("The local backend is not running".to_string());
+    }
+    Ok((url, token))
+}
+
+#[tauri::command]
+async fn local_list_proposals(
+    control: State<'_, sidecar::Control>,
+) -> Result<Vec<local_books::LocalProposal>, String> {
+    let (url, token) = local_endpoint(&control)?;
+    local_books::list_proposals(&url, &token).await
+}
+
+#[tauri::command]
+async fn local_create_proposal(
+    control: State<'_, sidecar::Control>,
+    kind: String,
+    total_minor: i64,
+) -> Result<local_books::LocalProposal, String> {
+    let (url, token) = local_endpoint(&control)?;
+    local_books::create_proposal(&url, &token, &kind, total_minor).await
+}
+
+#[tauri::command]
+async fn local_approve_proposal(
+    control: State<'_, sidecar::Control>,
+    id: String,
+    preview_hash: String,
+) -> Result<local_books::LocalProposal, String> {
+    let (url, token) = local_endpoint(&control)?;
+    local_books::approve_proposal(&url, &token, &id, &preview_hash).await
+}
+
+#[tauri::command]
+async fn local_read_audit(
+    control: State<'_, sidecar::Control>,
+) -> Result<local_books::LocalAudit, String> {
+    let (url, token) = local_endpoint(&control)?;
+    local_books::read_audit(&url, &token).await
 }
 
 fn config_file(app: &AppHandle) -> Result<PathBuf, String> {

@@ -27,10 +27,9 @@ From a checkout:
 - Rust 1.92.0
 - The Tauri 2 Linux packages for this host, including WebKitGTK 4.1
 
-Local mode also needs `node` on `PATH` and a built
-`packages/local-backend`. The packaged Linux AppImage in
-`apps/desktop/src-tauri/target/release/bundle/appimage/` does not contain that
-backend.
+A checkout run of Local mode uses the built `packages/local-backend` and a
+Node binary. The packaged Linux AppImage bundles its own Node and local
+backend, so that install does not need a global Node or the repository.
 
 ## Run from a checkout
 
@@ -109,21 +108,19 @@ On this machine a web server was already answering at
 `http://127.0.0.1:3314`, so the default Connect check opened that sign-in
 page.
 
-Local: press **Use this computer (local)**. The shell stays on the picker.
-It does not open the web books screens.
+Local: press **Use this computer (local)**. The shell stays on the picker
+and opens **Local books** on that same page. It does not open the full web
+books screens.
 
 ## Connect mode
 
 Connect loads the server's own pages in the window. The bundled Vite app is
 the picker, the saved server list, the offline cache, updates, and secrets.
 
-Use **Connection → Servers** to return to the picker.
-
-On the Linux run that checked this page, that return left the picker unable
-to call native commands. The notice was `Command load_connection not allowed
-by ACL`, and later checks, Local mode, updates, and secrets failed the same
-way until the isolated test folders were cleared. Connect, then return to the
-picker, is not a reliable path on this build.
+Use **Connection → Servers** to return to the picker. On the Linux AppImage
+run for this page, that return opened the picker again, native commands
+worked, and **Open** on the saved server returned to the sign-in page. The
+remote page still receives only the cache snapshot permission.
 
 Saved servers appear under **Saved servers**. **Open** repeats the health
 check.
@@ -142,18 +139,25 @@ The cache stores truncated screen text, not a full copy of the books.
 ## Local mode
 
 Local mode starts a loopback backend. Every route, including
-`GET /api/health`, needs the local bearer token. The window does not load
-those books screens.
+`GET /api/health`, needs the local bearer token. The window stays on the
+picker and shows **Local books**.
 
-The shell starts `node` with `packages/local-backend/dist/main.js`, or with
-the path in `TALLYHAND_LOCAL_BACKEND`. It looks for that script relative to
-the process working directory, then starts Node with the data folder as the
-working directory. On the Linux run that checked this page, the log was
-`Cannot find module '.../packages/local-backend/dist/main.js'` under the data
-folder, after three restarts the notice was `The local backend stopped`, and
-the log path was shown. `pnpm --filter @tallyhand/local-backend sea` can
-build a Node single executable. That blob cannot see PGlite's wasm, so the
-shell does not launch it. The AppImage does not bundle Node or the backend.
+The packaged Linux AppImage starts the bundled
+`local-backend/bin/node` with `local-backend/app/dist/main.js`. The pack
+step copies Node, deploys the backend, copies database migrations, replaces
+pnpm symlinks with real directories, and hoists hidden packages so the
+AppImage can load them. On the Linux run that checked this page, the
+AppImage was copied to `/tmp`, started with `PATH` limited to `/usr/bin:/bin`,
+and the notice was `Local books are on http://127.0.0.1:<port>.` The sidecar
+listened on `127.0.0.1` only. A request without the token returned 401.
+
+A checkout run starts the repository backend. `TALLYHAND_LOCAL_BACKEND` can
+override that path. The shell uses absolute paths and starts the process in
+the backend folder, not in the data folder.
+
+`pnpm --filter @tallyhand/local-backend sea` can build a Node single
+executable. That blob cannot see PGlite's wasm, so the shell does not launch
+it.
 
 When Docker is usable, Local mode starts the pinned Bigcapital compose
 `docker/compose.bigcapital.yml` as project `tallyhand-local` and talks to it
@@ -166,6 +170,14 @@ ledger.`
 
 Approving the setup proposal needs the secret `bigcapital-api-key`. The
 compose project is not stopped when the window quits.
+
+On the same Linux AppImage run, **Local books** created a `create_invoice`
+proposal for 100 minor units, showed `R 1,00`, and approved it. The status
+became `committed` with ledger ref `local-TH-62a7c2ebeaab`. The audit line
+was `Audit chain valid: proposal.created, proposal.approved,
+proposal.committed`. After quit and relaunch with the same data folder, that
+proposal and audit line were still there. Approving did not post to
+Bigcapital.
 
 The file ledger spike in `packages/ledger-beancount` is not connected.
 
@@ -254,9 +266,10 @@ backup first. Details: [desktop updater](desktop-updater.md).
 ## What this build does not give you
 
 - Signed or notarised installers
-- A bundled Node sidecar
-- Local books screens inside the window
-- A Docker-free offline ledger
-- A working Local backend start from the packaged AppImage
-- A reliable return from Connect to the picker on the Linux run above
+- The full web books screens inside Local mode
+- A Docker-free Bigcapital ledger
+- A Node SEA sidecar
+- Backup or restore buttons
+- An Ollama model on the machine that recorded this page
 - macOS or Windows builds from this machine
+- A check that killing the shell with `SIGTERM` also stops the sidecar

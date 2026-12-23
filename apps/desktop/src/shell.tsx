@@ -12,6 +12,7 @@ import {
 } from "./bridge";
 import { browserCallbackUrl } from "./deeplink";
 import { HOSTED_SERVER_URL } from "./hosted-url";
+import { LocalBooksPanel } from "./local-books";
 import { LocalModelsPanel } from "./local-models";
 import { SecretsPanel } from "./secrets-panel";
 import { UpdatePanel } from "./update-panel";
@@ -43,6 +44,7 @@ export function Shell() {
   const [pending, setPending] = useState(false);
   const [offline, setOffline] = useState(false);
   const [ready, setReady] = useState(false);
+  const [localReady, setLocalReady] = useState(false);
 
   useEffect(() => {
     void getCurrentWindow()
@@ -55,6 +57,7 @@ export function Shell() {
         if (loaded.mode === "local") {
           const report = await startLocal();
           setNotice(localNotice(report));
+          setLocalReady(report.running);
           setReady(true);
           return;
         }
@@ -99,6 +102,7 @@ export function Shell() {
       case "local": {
         const report = await startLocal();
         setNotice(localNotice(report));
+        setLocalReady(report.running);
         setReady(true);
         return;
       }
@@ -272,6 +276,7 @@ export function Shell() {
           {notice}
         </p>
       ) : null}
+      {connection.mode === "local" && localReady ? <LocalBooksPanel /> : null}
       {connection.mode === "local" ? <LocalModelsPanel /> : null}
       <UpdatePanel />
       <SecretsPanel />

@@ -122,6 +122,7 @@ pub async fn launch(
     token: &str,
     control: &Control,
     ledger: &LedgerConnection,
+    resource_dir: Option<&Path>,
 ) -> Result<LocalReport, String> {
     control.stop.store(false, Ordering::SeqCst);
     *control.token.lock().unwrap_or_else(|err| err.into_inner()) = token.to_string();
@@ -153,7 +154,8 @@ pub async fn launch(
         .unwrap_or_else(|err| err.into_inner()) = log_path.display().to_string();
     let port = free_port()?;
     let url = format!("http://127.0.0.1:{port}");
-    let command = Arc::new(Mutex::new(backend_command()?));
+    let runtime = resolve_backend(resource_dir)?;
+    let command = Arc::new(Mutex::new(backend_command(&runtime)));
     {
         let mut command = command.lock().unwrap_or_else(|err| err.into_inner());
         command
@@ -167,7 +169,7 @@ pub async fn launch(
         if !ledger.api_key.is_empty() {
             command.env("BIGCAPITAL_API_KEY", &ledger.api_key);
         }
-        command.current_dir(data_dir).stdin(Stdio::null());
+        command.current_dir(&runtime.cwd).stdin(Stdio::null());
     }
     let command_thread = Arc::clone(&command);
     let log_for_thread = log_path.clone();
@@ -272,28 +274,103 @@ fn free_port() -> Result<u16, String> {
     Ok(port)
 }
 
-fn backend_command() -> Result<Command, String> {
+/// Node binary, backend entry, and working directory for the sidecar.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct BackendRuntime {
+    pub program: PathBuf,
+    pub script: Option<PathBuf>,
+    pub cwd: PathBuf,
+}
+
+/// Finds the packed backend first, then the checkout. Paths are absolute.
+pub fn resolve_backend(resource_dir: Option<&Path>) -> Result<BackendRuntime, String> {
     if let Ok(configured) = std::env::var("TALLYHAND_LOCAL_BACKEND") {
         let path = PathBuf::from(configured.trim());
+        if path.as_os_str().is_empty() {
+            return Err("The local backend is not built".to_string());
+        }
+        let node = node_binary(resource_dir);
         if path.extension().and_then(|ext| ext.to_str()) == Some("js") {
-            let mut command = Command::new("node");
-            command.arg(path);
-            return Ok(command);
+            let cwd = path
+                .parent()
+                .and_then(|dir| dir.parent())
+                .unwrap_or(path.as_path())
+                .to_path_buf();
+            return Ok(BackendRuntime {
+                program: node,
+                script: Some(path),
+                cwd,
+            });
         }
-        return Ok(Command::new(path));
+        return Ok(BackendRuntime {
+            program: path.clone(),
+            script: None,
+            cwd: path
+                .parent()
+                .map(Path::to_path_buf)
+                .unwrap_or_else(|| PathBuf::from(".")),
+        });
     }
-    let candidates = [
-        PathBuf::from("packages/local-backend/dist/main.js"),
-        PathBuf::from("../../packages/local-backend/dist/main.js"),
-    ];
-    for candidate in candidates {
-        if candidate.is_file() {
-            let mut command = Command::new("node");
-            command.arg(candidate);
-            return Ok(command);
-        }
+    if let Some(runtime) = packed_backend(resource_dir) {
+        return Ok(runtime);
+    }
+    if let Some(runtime) = checkout_backend(resource_dir) {
+        return Ok(runtime);
     }
     Err("The local backend is not built".to_string())
+}
+
+fn backend_command(runtime: &BackendRuntime) -> Command {
+    let mut command = Command::new(&runtime.program);
+    if let Some(script) = &runtime.script {
+        command.arg(script);
+    }
+    command
+}
+
+fn packed_backend(resource_dir: Option<&Path>) -> Option<BackendRuntime> {
+    let root = resource_dir?.join("local-backend");
+    let node = root.join("bin").join("node");
+    let script = root.join("app").join("dist").join("main.js");
+    if node.is_file() && script.is_file() {
+        Some(BackendRuntime {
+            program: node,
+            script: Some(script),
+            cwd: root.join("app"),
+        })
+    } else {
+        None
+    }
+}
+
+fn checkout_backend(resource_dir: Option<&Path>) -> Option<BackendRuntime> {
+    let manifest = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
+    let package = manifest.join("../../../packages/local-backend");
+    let script = package.join("dist").join("main.js");
+    if !script.is_file() {
+        return None;
+    }
+    Some(BackendRuntime {
+        program: node_binary(resource_dir),
+        script: Some(script),
+        cwd: package,
+    })
+}
+
+fn node_binary(resource_dir: Option<&Path>) -> PathBuf {
+    if let Some(runtime) = packed_backend(resource_dir) {
+        return runtime.program;
+    }
+    let packed = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+        .join("resources")
+        .join("local-backend")
+        .join("bin")
+        .join("node");
+    if packed.is_file() {
+        packed
+    } else {
+        PathBuf::from("node")
+    }
 }
 
 async fn wait_healthy(base: &str, token: &str, error: &Mutex<String>) -> Result<(), String> {
@@ -338,6 +415,45 @@ fn signal_term(pid: u32) {
 mod tests {
     use super::*;
     use std::sync::atomic::AtomicU32;
+
+    #[test]
+    fn packed_backend_wins_over_the_checkout() {
+        let root = std::env::temp_dir().join(format!(
+            "tallyhand-backend-{}",
+            std::process::id()
+        ));
+        let _ = std::fs::remove_dir_all(&root);
+        let node = root.join("local-backend").join("bin").join("node");
+        let script = root
+            .join("local-backend")
+            .join("app")
+            .join("dist")
+            .join("main.js");
+        std::fs::create_dir_all(node.parent().unwrap()).unwrap();
+        std::fs::create_dir_all(script.parent().unwrap()).unwrap();
+        std::fs::write(&node, "node").unwrap();
+        std::fs::write(&script, "main").unwrap();
+        let runtime = resolve_backend(Some(&root)).unwrap();
+        assert_eq!(runtime.program, node);
+        assert_eq!(runtime.script.as_deref(), Some(script.as_path()));
+        assert_eq!(runtime.cwd, root.join("local-backend").join("app"));
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn checkout_lookup_does_not_use_a_relative_cwd_path() {
+        let expected = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+            .join("../../../packages/local-backend/dist/main.js");
+        if !expected.is_file() {
+            return;
+        }
+        let runtime = resolve_backend(None).unwrap();
+        let script = runtime.script.expect("checkout backend");
+        assert!(script.is_absolute());
+        assert!(runtime.cwd.is_absolute());
+        assert!(!script.starts_with("packages"));
+        assert_eq!(script, expected);
+    }
 
     #[test]
     fn three_restarts_then_stop() {
