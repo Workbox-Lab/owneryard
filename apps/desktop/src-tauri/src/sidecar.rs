@@ -3,7 +3,10 @@ use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
-use std::time::Duration;
+use std::time::{Duration, Instant};
+
+#[cfg(unix)]
+use std::os::unix::process::CommandExt;
 
 use serde::Serialize;
 
@@ -62,12 +65,38 @@ pub fn after_crash(restarts_already: u32) -> AfterCrash {
     }
 }
 
-/// Asks the supervise loop to stop and signals the current child.
+/// Asks the supervise loop to stop, signals the child, and waits until it exits.
 pub fn request_stop(control: &Control) {
     control.stop.store(true, Ordering::SeqCst);
     let pid = *control.pid.lock().unwrap_or_else(|err| err.into_inner());
     if let Some(pid) = pid {
         signal_term(pid);
+        wait_until_stopped(pid, Duration::from_secs(5));
+    }
+}
+
+/// Blocks SIGTERM and SIGINT on this thread so a waiter can collect them.
+#[cfg(unix)]
+pub fn block_quit_signals() {
+    unsafe {
+        let mut set: libc::sigset_t = std::mem::zeroed();
+        libc::sigemptyset(&mut set);
+        libc::sigaddset(&mut set, libc::SIGTERM);
+        libc::sigaddset(&mut set, libc::SIGINT);
+        libc::pthread_sigmask(libc::SIG_BLOCK, &set, std::ptr::null_mut());
+    }
+}
+
+/// Waits until the shell receives SIGTERM or SIGINT.
+#[cfg(unix)]
+pub fn wait_quit_signal() {
+    unsafe {
+        let mut set: libc::sigset_t = std::mem::zeroed();
+        libc::sigemptyset(&mut set);
+        libc::sigaddset(&mut set, libc::SIGTERM);
+        libc::sigaddset(&mut set, libc::SIGINT);
+        let mut signal = 0;
+        libc::sigwait(&set, &mut signal);
     }
 }
 
@@ -155,7 +184,9 @@ pub async fn launch(
     let port = free_port()?;
     let url = format!("http://127.0.0.1:{port}");
     let runtime = resolve_backend(resource_dir)?;
-    let command = Arc::new(Mutex::new(backend_command(&runtime)));
+    let mut prepared = backend_command(&runtime);
+    prepare_child_command(&mut prepared);
+    let command = Arc::new(Mutex::new(prepared));
     {
         let mut command = command.lock().unwrap_or_else(|err| err.into_inner());
         command
@@ -328,6 +359,25 @@ fn backend_command(runtime: &BackendRuntime) -> Command {
     command
 }
 
+/// Puts the sidecar in its own process group. On Linux it also asks the
+/// kernel to SIGTERM the child if the shell dies without a clean quit.
+fn prepare_child_command(command: &mut Command) {
+    #[cfg(unix)]
+    {
+        command.process_group(0);
+    }
+    #[cfg(target_os = "linux")]
+    unsafe {
+        command.pre_exec(|| {
+            if libc::prctl(libc::PR_SET_PDEATHSIG, libc::SIGTERM) != 0 {
+                return Err(std::io::Error::last_os_error());
+            }
+            Ok(())
+        });
+    }
+    let _ = command;
+}
+
 fn packed_backend(resource_dir: Option<&Path>) -> Option<BackendRuntime> {
     let root = resource_dir?.join("local-backend");
     let node = root.join("bin").join("node");
@@ -408,7 +458,42 @@ fn note(log_path: &Path, line: &str) {
 fn signal_term(pid: u32) {
     let _ = Command::new("kill")
         .args(["-TERM", &pid.to_string()])
+        .stderr(Stdio::null())
         .status();
+}
+
+fn signal_kill(pid: u32) {
+    let _ = Command::new("kill")
+        .args(["-KILL", &pid.to_string()])
+        .stderr(Stdio::null())
+        .status();
+}
+
+fn pid_alive(pid: u32) -> bool {
+    Command::new("kill")
+        .args(["-0", &pid.to_string()])
+        .stderr(Stdio::null())
+        .status()
+        .map(|status| status.success())
+        .unwrap_or(false)
+}
+
+fn wait_until_stopped(pid: u32, timeout: Duration) {
+    let start = Instant::now();
+    while start.elapsed() < timeout {
+        if !pid_alive(pid) {
+            return;
+        }
+        std::thread::sleep(Duration::from_millis(20));
+    }
+    signal_kill(pid);
+    let kill_start = Instant::now();
+    while kill_start.elapsed() < Duration::from_secs(1) {
+        if !pid_alive(pid) {
+            return;
+        }
+        std::thread::sleep(Duration::from_millis(20));
+    }
 }
 
 #[cfg(test)]
@@ -418,10 +503,7 @@ mod tests {
 
     #[test]
     fn packed_backend_wins_over_the_checkout() {
-        let root = std::env::temp_dir().join(format!(
-            "tallyhand-backend-{}",
-            std::process::id()
-        ));
+        let root = std::env::temp_dir().join(format!("tallyhand-backend-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&root);
         let node = root.join("local-backend").join("bin").join("node");
         let script = root
@@ -521,7 +603,7 @@ mod tests {
             )
         });
         for _ in 0..50 {
-            if starts.load(Ordering::SeqCst) >= 1 {
+            if pid.lock().unwrap().is_some() {
                 break;
             }
             std::thread::sleep(Duration::from_millis(20));
@@ -535,6 +617,45 @@ mod tests {
         assert_eq!(starts.load(Ordering::SeqCst), 1);
         let text = std::fs::read_to_string(&log).unwrap_or_default();
         assert!(!text.contains("sidecar exited"));
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn request_stop_waits_until_the_child_exits() {
+        let dir =
+            std::env::temp_dir().join(format!("tallyhand-sidecar-wait-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let log = dir.join("sidecar.log");
+        let control = Control::new();
+        let stop = Arc::clone(&control.stop);
+        let pid = Arc::clone(&control.pid);
+        let log_thread = log.clone();
+        let handle = std::thread::spawn(move || {
+            supervise(
+                || {
+                    let mut command = Command::new("sleep");
+                    command.arg("30");
+                    command.spawn().map_err(|err| err.to_string())
+                },
+                &log_thread,
+                &stop,
+                &pid,
+            )
+        });
+        let mut child = None;
+        for _ in 0..50 {
+            child = *control.pid.lock().unwrap();
+            if child.is_some() {
+                break;
+            }
+            std::thread::sleep(Duration::from_millis(20));
+        }
+        let child = child.expect("sidecar pid");
+        request_stop(&control);
+        assert!(!pid_alive(child));
+        let result = handle.join().expect("supervise thread");
+        assert!(result.is_ok());
         let _ = std::fs::remove_dir_all(&dir);
     }
 }

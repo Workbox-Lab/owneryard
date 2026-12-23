@@ -62,6 +62,8 @@ impl SecretState {
 
 /// Starts the desktop shell. Local mode starts a loopback sidecar.
 pub fn run() {
+    #[cfg(unix)]
+    sidecar::block_quit_signals();
     let app = tauri::Builder::default()
         .plugin(tauri_plugin_deep_link::init())
         .plugin(tauri_plugin_updater::Builder::new().build())
@@ -111,6 +113,8 @@ pub fn run() {
                 inner: Mutex::new(vault),
             });
             app.manage(sidecar::Control::new());
+            #[cfg(unix)]
+            watch_quit_signals(app.handle().clone());
             register_scheme(app.handle());
             let window =
                 WebviewWindowBuilder::new(app, "main", WebviewUrl::App("index.html".into()))
@@ -145,8 +149,7 @@ pub fn run() {
             }
             if let Some(home) = webview.try_state::<ShellHome>() {
                 if !home.captured.swap(true, Ordering::SeqCst) {
-                    *home.url.lock().unwrap_or_else(|err| err.into_inner()) =
-                        payload.url().clone();
+                    *home.url.lock().unwrap_or_else(|err| err.into_inner()) = payload.url().clone();
                 }
             }
             let state = webview.state::<AppState>();
@@ -660,6 +663,18 @@ fn shell_url(app: &AppHandle) -> Result<Url, String> {
         return Ok(dev);
     }
     Err("The shell URL is missing".to_string())
+}
+
+/// Stops the sidecar on SIGTERM or SIGINT, then asks Tauri to exit.
+#[cfg(unix)]
+fn watch_quit_signals(app: AppHandle) {
+    std::thread::spawn(move || {
+        sidecar::wait_quit_signal();
+        if let Some(control) = app.try_state::<sidecar::Control>() {
+            sidecar::request_stop(&control);
+        }
+        app.exit(0);
+    });
 }
 
 fn local_endpoint(control: &sidecar::Control) -> Result<(String, String), String> {

@@ -1,5 +1,8 @@
+import { timingSafeEqual } from "node:crypto";
+
 import {
   ProposalBook,
+  ProposalError,
   proposalReference,
   type AuditLogView,
   type Caller,
@@ -90,7 +93,6 @@ export async function openBooks(
     role: "owner",
     channel: "desktop",
   };
-  const commits: string[] = [];
   const audit = createAuditLog(handle.db);
   const book = new ProposalBook({
     committer: {
@@ -104,8 +106,9 @@ export async function openBooks(
           );
           return { ledgerRef };
         }
-        commits.push(request.reference);
-        return { ledgerRef: `local-${request.reference}` };
+        throw new Error(
+          "This proposal is not posted to a ledger, so it cannot be committed.",
+        );
       },
     },
     audit,
@@ -116,7 +119,6 @@ export async function openBooks(
     }),
   });
   async function createProposal(input: ProposalInput): Promise<ProposalRecord> {
-    const commitsBefore = commits.length;
     const created = await book.create({
       businessId: seeded.businessId,
       caller,
@@ -126,9 +128,6 @@ export async function openBooks(
       preview: input.preview,
       totalMinor: input.totalMinor,
     });
-    if (commits.length !== commitsBefore) {
-      throw new Error("A proposal was committed before it was approved");
-    }
     await handle.db.insert(schema.proposals).values({
       id: created.id,
       businessId: created.businessId,
@@ -170,6 +169,28 @@ export async function openBooks(
       });
     },
     async approveProposal(id, previewHash) {
+      const current = await readRow(handle.db, id);
+      if (current === null) {
+        throw new ProposalError("NOT_FOUND", 404, "Proposal not found");
+      }
+      if (current.kind !== "ledger_setup") {
+        const jobId = await beginCommitJob(handle, id);
+        try {
+          await holdCommitIfAsked();
+          const approved = await approveLocally(
+            handle.db,
+            audit,
+            current,
+            previewHash,
+            caller,
+          );
+          await finishCommitJob(handle, jobId, "done");
+          return approved;
+        } catch (error) {
+          await finishCommitJob(handle, jobId, "failed");
+          throw error;
+        }
+      }
       const jobId = await beginCommitJob(handle, id);
       let result: Awaited<ReturnType<ProposalBook["approve"]>>;
       try {
@@ -184,8 +205,8 @@ export async function openBooks(
         jobId,
         result.status === "committed" ? "done" : "failed",
       );
-      const current = await readRow(handle.db, id);
-      const minor = minorFrom(current);
+      const saved = await readRow(handle.db, id);
+      const minor = minorFrom(saved);
       switch (result.status) {
         case "committed":
           await handle.db
@@ -205,7 +226,7 @@ export async function openBooks(
             reference: result.reference,
             ledgerRef: result.ledgerRef,
             formatted: formatZaMoney(minor),
-            kind: current?.kind ?? "",
+            kind: saved?.kind ?? "",
             error: null,
           };
         case "failed":
@@ -223,7 +244,7 @@ export async function openBooks(
             reference: proposalReference(id),
             ledgerRef: null,
             formatted: formatZaMoney(minor),
-            kind: current?.kind ?? "",
+            kind: saved?.kind ?? "",
             error: result.error,
           };
         default: {
@@ -347,6 +368,82 @@ async function ensureBusiness(
     stepUpMinor: 0n,
     owner: { email: "owner@localhost", name: "Owner" },
   });
+}
+
+/**
+ * Records a local approval. No invoice is stored and no ledger ref is written.
+ */
+async function approveLocally(
+  db: Database,
+  audit: ReturnType<typeof createAuditLog>,
+  row: Persisted,
+  previewHash: string,
+  caller: Caller,
+): Promise<ProposalRecord> {
+  if (row.status === "approved") {
+    if (!hashesMatch(row.previewHash ?? "", previewHash)) {
+      throw new ProposalError(
+        "CONFLICT",
+        409,
+        "Preview hash does not match. Reload the proposal and approve again.",
+      );
+    }
+    return rowToRecord(row);
+  }
+  if (row.status !== "pending") {
+    throw new ProposalError(
+      "NOT_PENDING",
+      409,
+      `Proposal is ${row.status} and cannot be changed`,
+    );
+  }
+  if (!hashesMatch(row.previewHash ?? "", previewHash)) {
+    throw new ProposalError(
+      "CONFLICT",
+      409,
+      "Preview hash does not match. Reload the proposal and approve again.",
+    );
+  }
+  await db
+    .update(schema.proposals)
+    .set({
+      status: "approved",
+      approvedBy: caller.userId,
+      approvedAt: new Date(),
+      approvalChannel: caller.channel,
+      committedLedgerRef: null,
+    })
+    .where(eq(schema.proposals.id, row.id));
+  await audit.append(
+    {
+      businessId: row.businessId,
+      actorType: "user",
+      actorId: caller.userId,
+      channel: caller.channel,
+      kind: "proposal.approved",
+      targetType: "proposal",
+      targetId: row.id,
+      data: {
+        previewHash: row.previewHash ?? "",
+        channel: caller.channel,
+      },
+    },
+    new Date().toISOString(),
+  );
+  const saved = await readRow(db, row.id);
+  if (saved === null) {
+    throw new ProposalError("NOT_FOUND", 404, "Proposal not found");
+  }
+  return rowToRecord(saved);
+}
+
+function hashesMatch(left: string, right: string): boolean {
+  const leftBytes = Buffer.from(left);
+  const rightBytes = Buffer.from(right);
+  if (leftBytes.length !== rightBytes.length) {
+    return false;
+  }
+  return timingSafeEqual(leftBytes, rightBytes);
 }
 
 async function readRow(db: Database, id: string): Promise<Persisted | null> {

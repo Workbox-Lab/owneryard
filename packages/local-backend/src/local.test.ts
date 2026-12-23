@@ -85,11 +85,12 @@ describe("local mode without Docker", () => {
     expect(approvedResponse.status).toBe(200);
     const approved = (await approvedResponse.json()) as {
       status: string;
-      ledgerRef: string;
+      ledgerRef: string | null;
       formatted: string;
     };
-    expect(approved.status).toBe("committed");
-    expect(approved.ledgerRef.startsWith("local-")).toBe(true);
+    expect(approved.status).toBe("approved");
+    expect(approved.ledgerRef).toBeNull();
+    expect(JSON.stringify(approved)).not.toContain("local-");
     expect(approved.formatted).toBe(formatZaMoney(100n));
     const auditResponse = await fetch(`${first.url}/api/audit`, {
       headers: auth(token),
@@ -101,9 +102,10 @@ describe("local mode without Docker", () => {
     expect(audit.chainValid).toBe(true);
     const kinds = audit.events.map((event) => event.body.kind);
     expect(kinds).toContain("proposal.created");
-    expect(kinds).toContain("proposal.committed");
+    expect(kinds).toContain("proposal.approved");
+    expect(kinds).not.toContain("proposal.committed");
     expect(kinds.indexOf("proposal.created")).toBeLessThan(
-      kinds.indexOf("proposal.committed"),
+      kinds.indexOf("proposal.approved"),
     );
     const queued = await fetch(`${first.url}/api/jobs`, {
       method: "POST",
@@ -137,11 +139,11 @@ describe("local mode without Docker", () => {
     expect(again.status).toBe(200);
     const stored = (await again.json()) as {
       status: string;
-      ledgerRef: string;
+      ledgerRef: string | null;
       formatted: string;
     };
-    expect(stored.status).toBe("committed");
-    expect(stored.ledgerRef).toBe(approved.ledgerRef);
+    expect(stored.status).toBe("approved");
+    expect(stored.ledgerRef).toBeNull();
     expect(stored.formatted).toBe(formatZaMoney(100n));
     const auditAgain = (await (
       await fetch(`${second.url}/api/audit`, { headers: auth(token) })
@@ -240,9 +242,25 @@ describe("loopback token and bind", () => {
       expect(health.status).toBe(200);
       const port = Number(new URL(url).port);
       expect(loopbackOnly(port)).toBe(true);
-    } finally {
       child.kill("SIGTERM");
       await new Promise((resolve) => child.once("exit", resolve));
+      expect(await connectRefused("127.0.0.1", port)).toBe(true);
+      const again = await startLocalBackend({
+        host: "127.0.0.1",
+        port: 0,
+        token,
+        dataDir,
+      });
+      servers.push(again);
+      const healthAgain = await fetch(`${again.url}/api/health`, {
+        headers: auth(token),
+      });
+      expect(healthAgain.status).toBe(200);
+    } finally {
+      if (child.exitCode === null && child.signalCode === null) {
+        child.kill("SIGTERM");
+        await new Promise((resolve) => child.once("exit", resolve));
+      }
     }
   });
 });
@@ -449,6 +467,49 @@ describe("local mode with Docker", () => {
     expect(approved.error?.toLowerCase()).not.toContain("beancount");
     expect(approved.formatted).toBe(formatZaMoney(0n));
   });
+
+  it("does not invent a ledger ref for an invoice when Docker is connected", async () => {
+    const ledger = await stubLedger(zaPack.currency);
+    const dataDir = await directory();
+    const token = "loopback-token";
+    const server = await startLocalBackend({
+      host: "127.0.0.1",
+      port: 0,
+      token,
+      dataDir,
+      ledger: { baseUrl: ledger.url, apiKey: "ledger-setup-key" },
+    });
+    servers.push(server);
+    const created = (await (
+      await fetch(`${server.url}/api/proposals`, {
+        method: "POST",
+        headers: { ...auth(token), "content-type": "application/json" },
+        body: JSON.stringify({
+          kind: "create_invoice",
+          totalMinor: 100,
+          preview: { totalMinor: "100" },
+          ledgerPayload: { line: "work" },
+        }),
+      })
+    ).json()) as { id: string; previewHash: string };
+    const approved = (await (
+      await fetch(`${server.url}/api/proposals/${created.id}/approve`, {
+        method: "POST",
+        headers: { ...auth(token), "content-type": "application/json" },
+        body: JSON.stringify({ previewHash: created.previewHash }),
+      })
+    ).json()) as { status: string; ledgerRef: string | null };
+    expect(approved.status).toBe("approved");
+    expect(approved.ledgerRef).toBeNull();
+    expect(ledger.posts).toEqual([]);
+    const audit = (await (
+      await fetch(`${server.url}/api/audit`, { headers: auth(token) })
+    ).json()) as { events: { body: { kind: string } }[] };
+    const kinds = audit.events.map((event) => event.body.kind);
+    expect(kinds).toContain("proposal.approved");
+    expect(kinds).not.toContain("proposal.committed");
+    await ledger.close();
+  });
 });
 
 describe("commit jobs and update idle", () => {
@@ -501,8 +562,12 @@ describe("commit jobs and update idle", () => {
         await new Promise((resolve) => setTimeout(resolve, 20));
       }
       expect(sawBusy).toBe(true);
-      const approved = (await (await approving).json()) as { status: string };
-      expect(approved.status).toBe("committed");
+      const approved = (await (await approving).json()) as {
+        status: string;
+        ledgerRef: string | null;
+      };
+      expect(approved.status).toBe("approved");
+      expect(approved.ledgerRef).toBeNull();
       const idleAfter = (await (
         await fetch(`${server.url}/api/idle`, { headers: auth(token) })
       ).json()) as { idle: boolean };

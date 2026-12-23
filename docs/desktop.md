@@ -171,13 +171,17 @@ ledger.`
 Approving the setup proposal needs the secret `bigcapital-api-key`. The
 compose project is not stopped when the window quits.
 
-On the same Linux AppImage run, **Local books** created a `create_invoice`
-proposal for 100 minor units, showed `R 1,00`, and approved it. The status
-became `committed` with ledger ref `local-TH-62a7c2ebeaab`. The audit line
-was `Audit chain valid: proposal.created, proposal.approved,
-proposal.committed`. After quit and relaunch with the same data folder, that
-proposal and audit line were still there. Approving did not post to
-Bigcapital.
+On the Linux AppImage run that checked this page, **Local books** created a
+`create_invoice` proposal for 100 minor units, showed `R 1,00`, and approved
+it. The row became `create_invoice · R 1,00 · locally approved`. No invoice
+was stored, and the row showed no ledger ref. The audit line was
+`Audit chain valid: proposal.created, proposal.approved`. Closing the window
+stopped the sidecar, freed the loopback port, and released the PGlite files
+without a relaunch. After relaunch with the same data folder, that locally
+approved row and audit line were still there. Sending `SIGTERM` to the shell
+also stopped the sidecar and released the port and PGlite files. A later
+relaunch still showed the same locally approved row. Approving did not post
+to Bigcapital.
 
 The file ledger spike in `packages/ledger-beancount` is not connected.
 
@@ -272,4 +276,3 @@ backup first. Details: [desktop updater](desktop-updater.md).
 - Backup or restore buttons
 - An Ollama model on the machine that recorded this page
 - macOS or Windows builds from this machine
-- A check that killing the shell with `SIGTERM` also stops the sidecar

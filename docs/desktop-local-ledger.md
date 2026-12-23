@@ -15,6 +15,10 @@ If Docker is missing, not running, or not usable by this account, local mode
 says so. It does not start a file ledger. The setup proposal then fails with
 "The local ledger is not connected" and writes nothing.
 
+An invoice proposal can still be approved on this computer. That approval
+sets `approved` and writes `proposal.approved`. It does not store an invoice
+and it does not write a ledger ref.
+
 Approving that proposal needs a Bigcapital API key. Save it with the secret
 name `bigcapital-api-key` before you approve. The shell does not stop the
 compose project when the window quits.

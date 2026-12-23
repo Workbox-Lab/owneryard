@@ -68,8 +68,8 @@ export function LocalBooksPanel() {
     <section className="stack">
       <h2>Local books</h2>
       <p>
-        Proposals stay on this computer. Approving one does not post to an
-        external ledger.
+        Proposals stay on this computer. Approving one records a local approval.
+        It does not store an invoice or post to a ledger.
       </p>
       <form className="stack" onSubmit={(event) => void onCreate(event)}>
         <label htmlFor="local-amount">Amount in minor units</label>
@@ -90,8 +90,7 @@ export function LocalBooksPanel() {
         {proposals.map((proposal) => (
           <li key={proposal.id} className="profile">
             <span>
-              {proposal.kind} · {proposal.formatted} · {proposal.status}
-              {proposal.ledgerRef !== null ? ` · ${proposal.ledgerRef}` : ""}
+              {proposal.kind} · {proposal.formatted} · {statusLabel(proposal)}
             </span>
             {proposal.status === "pending" ? (
               <button
@@ -120,6 +119,34 @@ export function LocalBooksPanel() {
       ) : null}
     </section>
   );
+}
+
+/** Distinguishes a local approval from a posted invoice. */
+function statusLabel(proposal: LocalProposal): string {
+  switch (proposal.status) {
+    case "pending":
+      return "pending";
+    case "approved":
+      return "locally approved";
+    case "committed":
+      return proposal.ledgerRef !== null
+        ? `posted · ${proposal.ledgerRef}`
+        : "posted";
+    case "committed_with_mismatch":
+      return "posted with mismatch";
+    case "failed":
+      return "failed";
+    case "superseded":
+      return "superseded";
+    case "rejected":
+      return "rejected";
+    case "expired":
+      return "expired";
+    case "verified":
+      return "verified";
+    default:
+      return proposal.status;
+  }
 }
 
 function message(error: unknown): string {

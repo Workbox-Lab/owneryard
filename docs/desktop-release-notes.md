@@ -46,8 +46,9 @@ Keep any line that is still true.
   still uses the repository backend. The Node SEA blob is not launched.
 - Local mode keeps the window on the picker and shows **Local books**. It
   does not open the full web books screens.
-- Without Docker, a local proposal can be approved with a `local-` ledger
-  ref. That approval is not a Bigcapital posting.
+- Without Docker, approving a local invoice proposal records `approved` on
+  this computer. No invoice is stored and no ledger ref is written. That
+  approval is not a Bigcapital posting.
 - Offline Bigcapital needs Docker. There is no file ledger in the desktop
   app.
 - Ollama is not bundled and models are not downloaded.

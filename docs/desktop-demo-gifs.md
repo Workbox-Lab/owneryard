@@ -57,9 +57,10 @@ About 20 seconds.
 2. Hold on the notice. On the machine that wrote the install guide, the
    AppImage started the bundled backend and Docker was denied for that
    account. Film the notice the running app actually shows.
-3. In **Local books**, create a proposal, approve it, and hold on the
-   committed `local-` ledger ref and the valid audit line. Do not caption
-   that approval as a Bigcapital posting.
+3. In **Local books**, create a proposal, approve it, and hold on
+   `locally approved` and the valid audit line. Do not show a ledger ref,
+   and do not caption that approval as a stored invoice or a Bigcapital
+   posting.
 4. Scroll to **Local models**. If Ollama is missing or has no model, hold on
    that explanation. Do not film a model pull.
 5. Do not caption this take as the full web books screens or a Docker

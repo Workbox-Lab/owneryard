@@ -61,5 +61,15 @@ describe("browser sign-in callback", () => {
     const rust = readFileSync(join(here, "../src-tauri/src/lib.rs"), "utf8");
     expect(rust).not.toContain("tauri.localhost");
     expect(rust).toContain("ShellHome");
+    expect(rust).toContain("watch_quit_signals");
+    const sidecar = readFileSync(
+      join(here, "../src-tauri/src/sidecar.rs"),
+      "utf8",
+    );
+    expect(sidecar).toContain("wait_until_stopped");
+    expect(sidecar).toContain("PR_SET_PDEATHSIG");
+    const books = readFileSync(join(here, "local-books.tsx"), "utf8");
+    expect(books).toContain("locally approved");
+    expect(books).toContain("does not store an invoice");
   });
 });

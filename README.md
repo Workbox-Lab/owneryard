@@ -128,8 +128,10 @@ file-ledger spike is not wired in.
 Local mode starts a loopback backend and shows **Local books** on the picker.
 The Linux AppImage bundles Node and that backend. It does not launch the Node
 SEA blob. Without Docker, invoice proposals can still be created and approved on
-this computer; they are not posted to Bigcapital. Ollama is detected at
-`127.0.0.1:11434` and is not installed by the app.
+this computer. Approval records `approved` locally. No invoice is stored and no
+ledger ref is written. Closing the window or sending `SIGTERM` to the shell
+stops the sidecar. Ollama is detected at `127.0.0.1:11434` and is not installed
+by the app.
 
 A Local update copies `pglite/` and `documents/` only. There is no Back up now
 button. Restore is a manual folder copy after quit.
