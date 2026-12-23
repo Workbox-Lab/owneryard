@@ -54,6 +54,30 @@ export function probeOllamaModel(model: string): Promise<ProbeReport> {
   return invoke<ProbeReport>("probe_ollama_model", { model });
 }
 
+export type UpdateReport = {
+  available: boolean;
+  version: string;
+  message: string;
+};
+
+/** Checks the selected update channel. Missing keys or feeds install nothing. */
+export function checkUpdate(): Promise<UpdateReport> {
+  return invoke<UpdateReport>("check_update");
+}
+
+/** Installs a signed update after idle and backup checks. */
+export function installUpdate(): Promise<UpdateReport> {
+  return invoke<UpdateReport>("install_update");
+}
+
+export function loadUpdateChannel(): Promise<string> {
+  return invoke<string>("load_update_channel");
+}
+
+export function saveUpdateChannel(channel: string): Promise<string> {
+  return invoke<string>("save_update_channel", { channel });
+}
+
 /**
  * Re-checks health, grants that origin, and navigates the webview.
  * A failed health check returns an error and does not navigate.

@@ -19,6 +19,10 @@
     "allow-secrets-delete",
     "allow-secrets-status",
     "allow-secrets-unlock",
-    "allow-begin-browser-sign-in"
+    "allow-begin-browser-sign-in",
+    "allow-check-update",
+    "allow-install-update",
+    "allow-load-update-channel",
+    "allow-save-update-channel"
   ]
 }

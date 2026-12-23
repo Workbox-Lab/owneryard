@@ -82,6 +82,7 @@ export async function openBooks(
   await migratePglite(dataDir);
   const handle = await openPglite(dataDir);
   await ensureJobsTable(handle);
+  await failInterruptedCommits(handle);
   const seeded = await ensureBusiness(handle.db);
   const caller: Caller = {
     userId: seeded.userId,
@@ -168,7 +169,20 @@ export async function openBooks(
       });
     },
     async approveProposal(id, previewHash) {
-      const result = await book.approve(id, previewHash, caller);
+      const jobId = await beginCommitJob(handle, id);
+      let result: Awaited<ReturnType<ProposalBook["approve"]>>;
+      try {
+        await holdCommitIfAsked();
+        result = await book.approve(id, previewHash, caller);
+      } catch (error) {
+        await finishCommitJob(handle, jobId, "failed");
+        throw error;
+      }
+      await finishCommitJob(
+        handle,
+        jobId,
+        result.status === "committed" ? "done" : "failed",
+      );
       const current = await readRow(handle.db, id);
       const minor = minorFrom(current);
       switch (result.status) {
@@ -245,6 +259,56 @@ export async function openBooks(
       await handle.close();
     },
   };
+}
+
+const COMMIT_JOB = "proposal.commit";
+
+/** True when no proposal commit job is queued or running. */
+export async function commitsIdle(sql: Sql): Promise<boolean> {
+  const rows = await sql.query(
+    "select id from jobs where name = $1 and status in ('queued', 'active') limit 1",
+    [COMMIT_JOB],
+  );
+  return rows.length === 0;
+}
+
+async function failInterruptedCommits(sql: Sql): Promise<void> {
+  await sql.query(
+    "update jobs set status = 'failed', last_error = $2, locked_at = null where name = $1 and status = 'active'",
+    [COMMIT_JOB, "interrupted"],
+  );
+}
+
+async function beginCommitJob(sql: Sql, proposalId: string): Promise<string> {
+  const id = crypto.randomUUID();
+  await sql.query(
+    "insert into jobs (id, name, payload, status, locked_at) values ($1, $2, $3::jsonb, 'active', now())",
+    [id, COMMIT_JOB, JSON.stringify({ proposalId })],
+  );
+  return id;
+}
+
+async function finishCommitJob(
+  sql: Sql,
+  id: string,
+  status: "done" | "failed",
+): Promise<void> {
+  await sql.query(
+    "update jobs set status = $2, locked_at = null where id = $1",
+    [id, status],
+  );
+}
+
+/** Test-only pause so an update can observe a commit that is still running. */
+async function holdCommitIfAsked(): Promise<void> {
+  const raw = process.env.LOCAL_COMMIT_HOLD_MS ?? "";
+  const hold = Number(raw);
+  if (!Number.isInteger(hold) || hold <= 0) {
+    return;
+  }
+  await new Promise((resolve) => {
+    setTimeout(resolve, Math.min(hold, 5_000));
+  });
 }
 
 async function ensureBusiness(

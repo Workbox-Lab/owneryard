@@ -18,6 +18,13 @@ export function startJobWorker(sql: Sql, intervalMs: number): () => void {
   };
 }
 
+async function requeue(sql: Sql, id: string): Promise<void> {
+  await sql.query(
+    "update jobs set status = 'queued', locked_at = null where id = $1",
+    [id],
+  );
+}
+
 async function pump(sql: Sql): Promise<void> {
   try {
     const job = await claimJob(sql);
@@ -27,6 +34,9 @@ async function pump(sql: Sql): Promise<void> {
     switch (job.name) {
       case "noop":
         await completeJob(sql, job.id);
+        return;
+      case "proposal.commit":
+        await requeue(sql, job.id);
         return;
       default:
         await failJob(sql, job.id, "unknown job");

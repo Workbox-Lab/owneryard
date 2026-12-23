@@ -11,6 +11,7 @@ import { ProposalError } from "@tallyhand/core";
 import { enqueueJob, getJob } from "@tallyhand/queue";
 
 import {
+  commitsIdle,
   openBooks,
   type LocalBooks,
   type LocalLedger,
@@ -108,6 +109,10 @@ async function handle(
       await forwardMcp(request, response, mcp);
       return;
     }
+    if (request.method === "GET" && path === "/api/idle") {
+      sendJson(response, 200, { idle: await commitsIdle(books.sql) });
+      return;
+    }
     if (request.method === "GET" && path === "/api/health") {
       sendJson(response, 200, {
         product: PRODUCT_NAME,
@@ -164,11 +169,11 @@ async function handle(
     }
     if (request.method === "POST" && path === "/api/jobs") {
       const body = await readJson(request);
-      const id = await enqueueJob(
-        books.sql,
-        requiredString(body.name, "name"),
-        body.payload ?? {},
-      );
+      const name = requiredString(body.name, "name");
+      if (name === "proposal.commit") {
+        throw new HttpError(400, "proposal.commit is started by approval");
+      }
+      const id = await enqueueJob(books.sql, name, body.payload ?? {});
       sendJson(response, 201, { id });
       return;
     }

@@ -14,6 +14,7 @@ from them.
 - [Desktop Connect spike](desktop-connect-spike.md)
 - [Desktop local ledger](desktop-local-ledger.md)
 - [Desktop local models](desktop-local-models.md)
+- [Desktop updater](desktop-updater.md)
 
 Launch drafts for Francois are in [launch](launch/checklist.md). They are not
 posted from this repository.

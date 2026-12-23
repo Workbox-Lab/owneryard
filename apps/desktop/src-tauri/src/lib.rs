@@ -1,3 +1,4 @@
+mod backup;
 mod deeplink;
 mod health;
 mod ledger;
@@ -6,6 +7,7 @@ mod origin;
 mod secrets;
 mod sidecar;
 mod store;
+mod update;
 
 use std::path::PathBuf;
 use std::sync::Mutex;
@@ -20,6 +22,7 @@ use tauri::{
     WebviewWindowBuilder,
 };
 use tauri_plugin_deep_link::DeepLinkExt;
+use tauri_plugin_updater::UpdaterExt;
 use url::Url;
 
 const OFFLINE_JS: &str = include_str!("../scripts/offline.js");
@@ -54,6 +57,7 @@ impl SecretState {
 pub fn run() {
     let app = tauri::Builder::default()
         .plugin(tauri_plugin_deep_link::init())
+        .plugin(tauri_plugin_updater::Builder::new().build())
         .invoke_handler(tauri::generate_handler![
             check_health,
             load_connection,
@@ -70,7 +74,11 @@ pub fn run() {
             secrets_delete,
             secrets_status,
             secrets_unlock,
-            begin_browser_sign_in
+            begin_browser_sign_in,
+            check_update,
+            install_update,
+            load_update_channel,
+            save_update_channel
         ])
         .setup(|app| {
             let path = config_file(app.handle())?;
@@ -252,6 +260,167 @@ async fn save_local_models(
 #[tauri::command]
 async fn probe_ollama_model(model: String) -> Result<ollama::ProbeReport, String> {
     ollama::probe(&model).await
+}
+
+#[tauri::command]
+fn load_update_channel(app: AppHandle) -> Result<String, String> {
+    let path = updater_path(&app)?;
+    let file = update::load_update_file(&path);
+    Ok(match file.channel {
+        update::Channel::Stable => "stable".to_string(),
+        update::Channel::Beta => "beta".to_string(),
+    })
+}
+
+#[tauri::command]
+fn save_update_channel(app: AppHandle, channel: String) -> Result<String, String> {
+    let parsed = update::parse_channel(&channel)?;
+    let path = updater_path(&app)?;
+    let mut file = update::load_update_file(&path);
+    file.channel = parsed;
+    update::save_update_file(&path, &file)?;
+    load_update_channel(app)
+}
+
+#[tauri::command]
+async fn check_update(app: AppHandle) -> Result<update::UpdateReport, String> {
+    let pubkey = app
+        .config()
+        .plugins
+        .0
+        .get("updater")
+        .and_then(|value| value.get("pubkey"))
+        .and_then(|value| value.as_str())
+        .unwrap_or("");
+    if let Err(message) = update::configured_pubkey(pubkey) {
+        return Ok(update::UpdateReport {
+            available: false,
+            version: String::new(),
+            message,
+        });
+    }
+    let path = updater_path(&app)?;
+    let mut file = update::load_update_file(&path);
+    let now = unix_now();
+    if !update::should_check(file.last_check_unix, now, true) {
+        return Ok(update::UpdateReport {
+            available: false,
+            version: String::new(),
+            message: String::new(),
+        });
+    }
+    file.last_check_unix = now;
+    update::save_update_file(&path, &file)?;
+    match plugin_check(&app, file.channel).await {
+        Ok(Some(version)) => Ok(update::UpdateReport {
+            available: true,
+            version,
+            message: "Update available → Restart to update".to_string(),
+        }),
+        Ok(None) => Ok(update::UpdateReport {
+            available: false,
+            version: String::new(),
+            message: "No signed update is available.".to_string(),
+        }),
+        Err(_) => Ok(update::UpdateReport {
+            available: false,
+            version: String::new(),
+            message: update::missing_feed_message(),
+        }),
+    }
+}
+
+#[tauri::command]
+async fn install_update(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    control: State<'_, sidecar::Control>,
+) -> Result<update::UpdateReport, String> {
+    let pubkey = app
+        .config()
+        .plugins
+        .0
+        .get("updater")
+        .and_then(|value| value.get("pubkey"))
+        .and_then(|value| value.as_str())
+        .unwrap_or("");
+    update::configured_pubkey(pubkey)?;
+    let mode = state.lock().mode.clone();
+    if mode == Mode::Local {
+        let url = control
+            .url
+            .lock()
+            .unwrap_or_else(|err| err.into_inner())
+            .clone();
+        let token = control
+            .token
+            .lock()
+            .unwrap_or_else(|err| err.into_inner())
+            .clone();
+        if url.is_empty() || token.is_empty() {
+            return Err(
+                "The local backend did not report idle, so the update was not installed."
+                    .to_string(),
+            );
+        }
+        update::wait_until_idle(&url, &token, 200).await?;
+        sidecar::request_stop(&control);
+        let data = data_dir(&app)?;
+        if let Err(message) = backup::backup_local(&data) {
+            return Err(message);
+        }
+    }
+    let channel = update::load_update_file(&updater_path(&app)?).channel;
+    let updater = updater_for(&app, channel)?;
+    let Some(pending) = updater
+        .check()
+        .await
+        .map_err(|_| update::missing_feed_message())?
+    else {
+        return Err("No signed update is available.".to_string());
+    };
+    pending
+        .download_and_install(|_, _| {}, || {})
+        .await
+        .map_err(|_| "The update signature was rejected.".to_string())?;
+    app.restart();
+}
+
+async fn plugin_check(app: &AppHandle, channel: update::Channel) -> Result<Option<String>, String> {
+    let updater = updater_for(app, channel)?;
+    match updater.check().await {
+        Ok(Some(update)) => Ok(Some(update.version)),
+        Ok(None) => Ok(None),
+        Err(_) => Err(update::missing_feed_message()),
+    }
+}
+
+fn updater_for(
+    app: &AppHandle,
+    channel: update::Channel,
+) -> Result<tauri_plugin_updater::Updater, String> {
+    let endpoint =
+        Url::parse(&update::feed_url(channel)).map_err(|_| update::missing_feed_message())?;
+    app.updater_builder()
+        .endpoints(vec![endpoint])
+        .map_err(|_| update::missing_feed_message())?
+        .build()
+        .map_err(|_| update::missing_key_message())
+}
+
+fn unix_now() -> u64 {
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|duration| duration.as_secs())
+        .unwrap_or(0)
+}
+
+fn updater_path(app: &AppHandle) -> Result<PathBuf, String> {
+    let config = config_file(app)?;
+    let dir = config
+        .parent()
+        .ok_or_else(|| "The config folder is missing".to_string())?;
+    Ok(update::update_file(dir))
 }
 
 fn bigcapital_api_key(secrets: &SecretState) -> String {

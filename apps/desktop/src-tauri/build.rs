@@ -17,6 +17,10 @@ fn main() {
             "secrets_status",
             "secrets_unlock",
             "begin_browser_sign_in",
+            "check_update",
+            "install_update",
+            "load_update_channel",
+            "save_update_channel",
         ]),
     ))
     .expect("failed to run tauri-build");

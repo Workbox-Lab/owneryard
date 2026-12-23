@@ -443,6 +443,78 @@ describe("local mode with Docker", () => {
   });
 });
 
+describe("commit jobs and update idle", () => {
+  it("reports busy while a proposal commit is running, then idle", async () => {
+    const dataDir = await directory();
+    const token = "loopback-token";
+    const previous = process.env.LOCAL_COMMIT_HOLD_MS;
+    process.env.LOCAL_COMMIT_HOLD_MS = "400";
+    const server = await startLocalBackend({
+      host: "127.0.0.1",
+      port: 0,
+      token,
+      dataDir,
+    });
+    servers.push(server);
+    try {
+      const created = (await (
+        await fetch(`${server.url}/api/proposals`, {
+          method: "POST",
+          headers: { ...auth(token), "content-type": "application/json" },
+          body: JSON.stringify({
+            kind: "create_invoice",
+            totalMinor: 100,
+            preview: { totalMinor: "100" },
+            ledgerPayload: { line: "work" },
+          }),
+        })
+      ).json()) as { id: string; previewHash: string };
+      const idleBefore = (await (
+        await fetch(`${server.url}/api/idle`, { headers: auth(token) })
+      ).json()) as { idle: boolean };
+      expect(idleBefore.idle).toBe(true);
+      const approving = fetch(
+        `${server.url}/api/proposals/${created.id}/approve`,
+        {
+          method: "POST",
+          headers: { ...auth(token), "content-type": "application/json" },
+          body: JSON.stringify({ previewHash: created.previewHash }),
+        },
+      );
+      let sawBusy = false;
+      for (let attempt = 0; attempt < 20; attempt += 1) {
+        const idle = (await (
+          await fetch(`${server.url}/api/idle`, { headers: auth(token) })
+        ).json()) as { idle: boolean };
+        if (!idle.idle) {
+          sawBusy = true;
+          break;
+        }
+        await new Promise((resolve) => setTimeout(resolve, 20));
+      }
+      expect(sawBusy).toBe(true);
+      const approved = (await (await approving).json()) as { status: string };
+      expect(approved.status).toBe("committed");
+      const idleAfter = (await (
+        await fetch(`${server.url}/api/idle`, { headers: auth(token) })
+      ).json()) as { idle: boolean };
+      expect(idleAfter.idle).toBe(true);
+      const refused = await fetch(`${server.url}/api/jobs`, {
+        method: "POST",
+        headers: { ...auth(token), "content-type": "application/json" },
+        body: JSON.stringify({ name: "proposal.commit", payload: {} }),
+      });
+      expect(refused.status).toBe(400);
+    } finally {
+      if (previous === undefined) {
+        delete process.env.LOCAL_COMMIT_HOLD_MS;
+      } else {
+        process.env.LOCAL_COMMIT_HOLD_MS = previous;
+      }
+    }
+  });
+});
+
 type LedgerRow = Record<string, unknown>;
 
 async function stubLedger(currency: string): Promise<{

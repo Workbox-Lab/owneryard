@@ -14,6 +14,7 @@ import { browserCallbackUrl } from "./deeplink";
 import { HOSTED_SERVER_URL } from "./hosted-url";
 import { LocalModelsPanel } from "./local-models";
 import { SecretsPanel } from "./secrets-panel";
+import { UpdatePanel } from "./update-panel";
 import {
   launchStep,
   localNotice,
@@ -272,6 +273,7 @@ export function Shell() {
         </p>
       ) : null}
       {connection.mode === "local" ? <LocalModelsPanel /> : null}
+      <UpdatePanel />
       <SecretsPanel />
       {connection.profiles.length > 0 ? (
         <section>

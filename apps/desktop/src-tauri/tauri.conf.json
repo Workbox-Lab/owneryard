@@ -22,6 +22,12 @@
       "desktop": {
         "schemes": ["owneryard"]
       }
+    },
+    "updater": {
+      "pubkey": "",
+      "endpoints": [
+        "https://github.com/Workbox-Lab/owneryard/releases/latest/download/latest.json"
+      ]
     }
   },
   "bundle": {

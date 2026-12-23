@@ -37,6 +37,7 @@ pub struct Control {
     pub error: Arc<Mutex<String>>,
     pub url: Mutex<String>,
     pub log_path: Mutex<String>,
+    pub token: Mutex<String>,
 }
 
 impl Control {
@@ -47,6 +48,7 @@ impl Control {
             error: Arc::new(Mutex::new(String::new())),
             url: Mutex::new(String::new()),
             log_path: Mutex::new(String::new()),
+            token: Mutex::new(String::new()),
         }
     }
 }
@@ -122,6 +124,7 @@ pub async fn launch(
     ledger: &LedgerConnection,
 ) -> Result<LocalReport, String> {
     control.stop.store(false, Ordering::SeqCst);
+    *control.token.lock().unwrap_or_else(|err| err.into_inner()) = token.to_string();
     {
         let url = control.url.lock().unwrap_or_else(|err| err.into_inner());
         let error = control.error.lock().unwrap_or_else(|err| err.into_inner());

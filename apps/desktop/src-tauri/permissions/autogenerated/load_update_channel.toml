@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-load-update-channel"
+description = "Enables the load_update_channel command without any pre-configured scope."
+commands.allow = ["load_update_channel"]
+
+[[permission]]
+identifier = "deny-load-update-channel"
+description = "Denies the load_update_channel command without any pre-configured scope."
+commands.deny = ["load_update_channel"]

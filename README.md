@@ -64,7 +64,10 @@ and lets you pick an installed model. If Ollama is missing, the local settings
 screen explains how to install it. The app does not bundle Ollama, does not
 download a model, and does not switch to a cloud provider. Ledger limits are in
 [docs/desktop-local-ledger.md](docs/desktop-local-ledger.md). Model limits are
-in [docs/desktop-local-models.md](docs/desktop-local-models.md).
+in [docs/desktop-local-models.md](docs/desktop-local-models.md). The shell can
+check for a signed update. With no update key or no feed, it installs nothing.
+Local mode waits for a proposal commit to finish and writes a backup first.
+Details are in [docs/desktop-updater.md](docs/desktop-updater.md).
 `pnpm --filter @tallyhand/local-backend sea` runs `node --build-sea`; the blob
 cannot see PGlite's wasm, so the shell does not launch that binary. Signing is a
 later milestone. The choice of a remote page over a bundled UI is in
