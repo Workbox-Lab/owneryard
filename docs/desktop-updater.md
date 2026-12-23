@@ -27,8 +27,9 @@ not installed.
 
 After the backend is idle, Local mode copies `pglite/` and `documents/` into
 `backups/pre-update-<time>/`. If that copy fails, the update is not installed.
-The backup can be copied back over those folders. Database migrations run when
-the local backend next opens.
+There is no Restore button. Copy those folders back after quit. The backup
+exclusions and restore steps are in [desktop.md](desktop.md). Database
+migrations run when the local backend next opens.
 
 ## Tests
 

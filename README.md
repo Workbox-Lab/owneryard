@@ -42,39 +42,10 @@ handlers live in `packages/server-app`, and `apps/web` mounts them.
 version, and the API version. Money on the screens uses the country pack's
 formatter.
 
-The desktop shell is `apps/desktop` (Tauri and Vite). On first launch it asks
-you to connect to a server or to use this computer. Connect mode checks
-`GET /api/health` before it opens the sign-in page, then loads that server in
-the window. Native commands are granted only to that server's origin. When the
-server does not answer, the last read-only screens stay on screen and approve
-and propose stay off. Named secrets are saved with `secrets_get`, `secrets_set`,
-and `secrets_delete`. On Linux they go to Secret Service when that service is
-running, and otherwise to a passphrase-encrypted file. The shell cannot list
-every secret. Optional browser sign-in opens the system browser and accepts a
-callback at `{product name, lowercased}://auth/callback`. Local mode starts a
-loopback sidecar with `node` and `packages/local-backend`. That process serves
-proposals, the audit chain, and a job table on `127.0.0.1`. When Docker is
-running it also starts the pinned Bigcapital compose
-(`bigcapitalhq/server:v0.25.52` and `bigcapitalhq/webapp:v0.25.52`, with no
-watchtower) and talks to that service over HTTP. When Docker is missing, local
-mode says so and does not start another ledger. Approving the setup proposal
-needs a Bigcapital API key saved as `bigcapital-api-key`. Money stays on the
-country-pack formatter. Local mode also looks for Ollama at `127.0.0.1:11434`
-and lets you pick an installed model. If Ollama is missing, the local settings
-screen explains how to install it. The app does not bundle Ollama, does not
-download a model, and does not switch to a cloud provider. Ledger limits are in
-[docs/desktop-local-ledger.md](docs/desktop-local-ledger.md). Model limits are
-in [docs/desktop-local-models.md](docs/desktop-local-models.md). The shell can
-check for a signed update. With no update key or no feed, it installs nothing.
-Local mode waits for a proposal commit to finish and writes a backup first.
-Details are in [docs/desktop-updater.md](docs/desktop-updater.md).
-`pnpm --filter @tallyhand/local-backend sea` runs `node --build-sea`; the blob
-cannot see PGlite's wasm, so the shell does not launch that binary. Desktop
-builds stay unsigned for local testing until certificate spend is approved.
-Production signing fails closed without credentials. Details are in
-[docs/desktop-signing.md](docs/desktop-signing.md). The choice of a remote page
-over a bundled UI is in
-[docs/desktop-connect-spike.md](docs/desktop-connect-spike.md).
+The desktop shell is `apps/desktop` (Tauri and Vite). Install, Connect and
+Local, offline cache, and backup limits are in
+[docs/desktop.md](docs/desktop.md). Builds stay unsigned until certificate spend
+is approved.
 
 ## Docker quickstart
 
@@ -147,22 +118,42 @@ zero-rated in the guide this project read, so the demo slip is a hardware store,
 not fuel. Limits and the citation are in [docs/vat201.md](docs/vat201.md). This
 is not tax advice: [docs/faq.md](docs/faq.md).
 
+## Desktop app
+
+Connect mode opens a hosted or self-hosted server in the window after
+`GET /api/health` succeeds. Local mode is meant to keep books on this computer.
+Offline Bigcapital still needs Docker. Without Docker, connect to a server. The
+file-ledger spike is not wired in.
+
+Local mode starts `node` and `packages/local-backend`. It does not launch the
+Node SEA blob, and the Linux AppImage does not bundle that backend. The window
+stays on the picker after Local is chosen. Ollama is detected at
+`127.0.0.1:11434` and is not installed by the app.
+
+A Local update copies `pglite/` and `documents/` only. There is no Back up now
+button. Restore is a manual folder copy after quit.
+
+Linux unsigned AppImage steps, untested macOS and Windows steps, and the current
+Local start failure are in [docs/desktop.md](docs/desktop.md). Release notes use
+[docs/desktop-release-notes.md](docs/desktop-release-notes.md). The desktop shot
+list is [docs/desktop-demo-gifs.md](docs/desktop-demo-gifs.md).
+
 ## Open core
 
-| Capability                                                       | MIT, self-host                              | Hosted SA edition                                              |
-| ---------------------------------------------------------------- | ------------------------------------------- | -------------------------------------------------------------- |
-| MCP tools, approvals, audit log, roles                           | Yes                                         | Yes                                                            |
-| Web app, WhatsApp bot with your own WhatsApp account             | Yes                                         | Yes, and the hosted edition can provide the number             |
-| Bigcapital adapter, CSV/OFX import, slip reading with your model | Yes                                         | Yes, models included up to a cap that is not set               |
-| VAT201 and EMP201 drafts, deadline reminders                     | Yes                                         | Yes                                                            |
-| Public MCP OAuth on `/mcp`, and stdio (`npx owneryard-mcp`)      | Yes. The standalone process is in-memory    | Same                                                           |
-| Desktop app, Connect and Local                                   | Planned, MIT, no desktop-only paid features | Connect to hosted                                              |
-| Live bank feeds                                                  | No                                          | Planned                                                        |
-| SARS submission                                                  | No                                          | Later, if SARS allows the interface and the return is in scope |
-| Payroll calculation                                              | No                                          | Later                                                          |
-| Managed backups, uptime, SA residency                            | No                                          | Planned                                                        |
-| Accountant access                                                | Read-only role                              | Practice view is the paid edition                              |
-| Support                                                          | Community                                   | Paid edition                                                   |
+| Capability                                                       | MIT, self-host                               | Hosted SA edition                                              |
+| ---------------------------------------------------------------- | -------------------------------------------- | -------------------------------------------------------------- |
+| MCP tools, approvals, audit log, roles                           | Yes                                          | Yes                                                            |
+| Web app, WhatsApp bot with your own WhatsApp account             | Yes                                          | Yes, and the hosted edition can provide the number             |
+| Bigcapital adapter, CSV/OFX import, slip reading with your model | Yes                                          | Yes, models included up to a cap that is not set               |
+| VAT201 and EMP201 drafts, deadline reminders                     | Yes                                          | Yes                                                            |
+| Public MCP OAuth on `/mcp`, and stdio (`npx owneryard-mcp`)      | Yes. The standalone process is in-memory     | Same                                                           |
+| Desktop app, Connect and Local                                   | Yes, MIT, unsigned until signing is approved | Connect to hosted                                              |
+| Live bank feeds                                                  | No                                           | Planned                                                        |
+| SARS submission                                                  | No                                           | Later, if SARS allows the interface and the return is in scope |
+| Payroll calculation                                              | No                                           | Later                                                          |
+| Managed backups, uptime, SA residency                            | No                                           | Planned                                                        |
+| Accountant access                                                | Read-only role                               | Practice view is the paid edition                              |
+| Support                                                          | Community                                    | Paid edition                                                   |
 
 Hosted prices are not decided and are not listed here. Paid code belongs in a
 separate private repository. This repo keeps the extension points, not that

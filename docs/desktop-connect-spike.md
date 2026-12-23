@@ -39,7 +39,9 @@ snapshot command only stores truncated screen text.
 ## What this milestone does not do
 
 Local mode starts a loopback sidecar for this computer's books. Secrets
-are not written into the config file. There is no updater and no code signing.
-macOS and Windows were not built on this machine. On Linux,
-WebKitGTK's `Intl` can group currency differently from the Chromium page for
-the same country-pack formatter. The formatter function is unchanged.
+are not written into the config file. Updater and signing notes are in
+[desktop-updater.md](desktop-updater.md) and
+[desktop-signing.md](desktop-signing.md). Install steps are in
+[desktop.md](desktop.md). macOS and Windows were not built on this machine.
+On Linux, WebKitGTK's `Intl` can group currency differently from the Chromium
+page for the same country-pack formatter. The formatter function is unchanged.
