@@ -29,6 +29,11 @@ The image is pinned to `ollama/ollama:0.40.21`. Owneryard does not download a
 model for you. Pull the model you want, then put its id in Settings. A local
 model is the option that keeps slip text on the machine.
 
+Desktop local mode looks for a native Ollama at `http://127.0.0.1:11434`.
+See [desktop local models](desktop-local-models.md). If Ollama is missing, the
+local settings screen explains how to install it. The app does not bundle an
+installer, does not download a model, and does not switch to a cloud provider.
+
 ## What is sent
 
 A chat turn sends the conversation the user is having. Slip reading sends the

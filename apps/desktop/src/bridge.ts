@@ -1,6 +1,7 @@
 import { invoke } from "@tauri-apps/api/core";
 
 import type { Connection, HealthReport } from "./connect";
+import type { LocalModels, OllamaReport, ProbeReport } from "./ollama";
 
 /** Asks the shell to call `GET /api/health`. The webview stays put. */
 export function checkHealth(url: string): Promise<HealthReport> {
@@ -31,6 +32,26 @@ export type LocalReport = {
  */
 export function startLocal(): Promise<LocalReport> {
   return invoke<LocalReport>("start_local");
+}
+
+/** Asks loopback Ollama for its version and installed models. */
+export function detectOllama(): Promise<OllamaReport> {
+  return invoke<OllamaReport>("detect_ollama");
+}
+
+/** Saved local routes, filled from installed models when a role is empty. */
+export function loadLocalModels(): Promise<LocalModels> {
+  return invoke<LocalModels>("load_local_models");
+}
+
+/** Saves local routes. A name that is not installed is refused. */
+export function saveLocalModels(choice: LocalModels): Promise<LocalModels> {
+  return invoke<LocalModels>("save_local_models", { choice });
+}
+
+/** Reads capabilities for one installed model. Does not download it. */
+export function probeOllamaModel(model: string): Promise<ProbeReport> {
+  return invoke<ProbeReport>("probe_ollama_model", { model });
 }
 
 /**

@@ -1,6 +1,7 @@
 mod deeplink;
 mod health;
 mod ledger;
+mod ollama;
 mod origin;
 mod secrets;
 mod sidecar;
@@ -58,6 +59,10 @@ pub fn run() {
             load_connection,
             choose_local,
             start_local,
+            detect_ollama,
+            load_local_models,
+            save_local_models,
+            probe_ollama_model,
             open_server,
             cache_snapshot,
             secrets_get,
@@ -211,6 +216,42 @@ async fn start_local(
     };
     report.ledger_message = prep.message;
     Ok(report)
+}
+
+#[tauri::command]
+async fn detect_ollama() -> ollama::OllamaReport {
+    ollama::detect().await
+}
+
+#[tauri::command]
+async fn load_local_models(app: AppHandle) -> Result<ollama::LocalModels, String> {
+    let path = models_file(&app)?;
+    let saved = ollama::load_models(&path);
+    let report = ollama::detect().await;
+    if !report.reachable {
+        return Ok(saved);
+    }
+    Ok(ollama::defaults(&report.models, &saved))
+}
+
+#[tauri::command]
+async fn save_local_models(
+    app: AppHandle,
+    choice: ollama::LocalModels,
+) -> Result<ollama::LocalModels, String> {
+    let report = ollama::detect().await;
+    if !report.reachable {
+        return Err(ollama::missing_message());
+    }
+    let accepted = ollama::accept_choice(&report.models, &choice)?;
+    let path = models_file(&app)?;
+    ollama::save_models(&path, &accepted)?;
+    Ok(accepted)
+}
+
+#[tauri::command]
+async fn probe_ollama_model(model: String) -> Result<ollama::ProbeReport, String> {
+    ollama::probe(&model).await
 }
 
 fn bigcapital_api_key(secrets: &SecretState) -> String {
@@ -431,4 +472,12 @@ fn config_file(app: &AppHandle) -> Result<PathBuf, String> {
         .app_config_dir()
         .map_err(|_| "The config folder is missing".to_string())?;
     Ok(dir.join("connection.json"))
+}
+
+fn models_file(app: &AppHandle) -> Result<PathBuf, String> {
+    let config = config_file(app)?;
+    let dir = config
+        .parent()
+        .ok_or_else(|| "The config folder is missing".to_string())?;
+    Ok(dir.join("local-models.json"))
 }

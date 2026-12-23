@@ -12,6 +12,7 @@ import {
 } from "./bridge";
 import { browserCallbackUrl } from "./deeplink";
 import { HOSTED_SERVER_URL } from "./hosted-url";
+import { LocalModelsPanel } from "./local-models";
 import { SecretsPanel } from "./secrets-panel";
 import {
   launchStep,
@@ -270,6 +271,7 @@ export function Shell() {
           {notice}
         </p>
       ) : null}
+      {connection.mode === "local" ? <LocalModelsPanel /> : null}
       <SecretsPanel />
       {connection.profiles.length > 0 ? (
         <section>
