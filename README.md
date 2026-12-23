@@ -69,8 +69,11 @@ check for a signed update. With no update key or no feed, it installs nothing.
 Local mode waits for a proposal commit to finish and writes a backup first.
 Details are in [docs/desktop-updater.md](docs/desktop-updater.md).
 `pnpm --filter @tallyhand/local-backend sea` runs `node --build-sea`; the blob
-cannot see PGlite's wasm, so the shell does not launch that binary. Signing is a
-later milestone. The choice of a remote page over a bundled UI is in
+cannot see PGlite's wasm, so the shell does not launch that binary. Desktop
+builds stay unsigned for local testing until certificate spend is approved.
+Production signing fails closed without credentials. Details are in
+[docs/desktop-signing.md](docs/desktop-signing.md). The choice of a remote page
+over a bundled UI is in
 [docs/desktop-connect-spike.md](docs/desktop-connect-spike.md).
 
 ## Docker quickstart
