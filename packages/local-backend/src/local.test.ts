@@ -1,10 +1,12 @@
 import { spawn, type ChildProcess } from "node:child_process";
 import { mkdtemp, rm } from "node:fs/promises";
+import { createServer, type Server, type ServerResponse } from "node:http";
 import { createConnection } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { readFileSync } from "node:fs";
 
+import { zaPack } from "@tallyhand/country-za";
 import { formatZaMoney } from "@tallyhand/country-za/display";
 import { afterAll, describe, expect, it } from "vitest";
 
@@ -287,6 +289,279 @@ function connectRefused(address: string, port: number): Promise<boolean> {
       resolve(true);
     });
   });
+}
+
+describe("local mode with Docker", () => {
+  it("approves the setup proposal only after it is pending, over HTTP", async () => {
+    const ledger = await stubLedger(zaPack.currency);
+    const dataDir = await directory();
+    const token = "loopback-token";
+    const apiKey = "ledger-setup-key";
+    const server = await startLocalBackend({
+      host: "127.0.0.1",
+      port: 0,
+      token,
+      dataDir,
+      ledger: { baseUrl: ledger.url, apiKey },
+    });
+    servers.push(server);
+    const createdResponse = await fetch(`${server.url}/api/ledger/setup`, {
+      method: "POST",
+      headers: auth(token),
+    });
+    expect(createdResponse.status).toBe(201);
+    const created = (await createdResponse.json()) as {
+      id: string;
+      status: string;
+      previewHash: string;
+      formatted: string;
+      ledgerRef: string | null;
+    };
+    expect(created.status).toBe("pending");
+    expect(created.ledgerRef).toBeNull();
+    expect(created.formatted).toBe(formatZaMoney(0n));
+    expect(ledger.posts).toEqual([]);
+    const approvedResponse = await fetch(
+      `${server.url}/api/proposals/${created.id}/approve`,
+      {
+        method: "POST",
+        headers: { ...auth(token), "content-type": "application/json" },
+        body: JSON.stringify({ previewHash: created.previewHash }),
+      },
+    );
+    expect(approvedResponse.status).toBe(200);
+    const approved = (await approvedResponse.json()) as {
+      status: string;
+      formatted: string;
+      error: string | null;
+    };
+    expect(approved.status).toBe("committed");
+    expect(approved.error).toBeNull();
+    expect(approved.formatted).toBe(formatZaMoney(0n));
+    expect(JSON.stringify(approved)).not.toContain(apiKey);
+    expect(
+      ledger.posts.filter((path) => path === "/api/tax-rates"),
+    ).toHaveLength(zaPack.taxCodes().length);
+    expect(
+      ledger.posts.filter((path) => path === "/api/accounts"),
+    ).toHaveLength(zaPack.ledgerAccounts().length);
+    const firstCode = zaPack.taxCodes()[0]?.code;
+    const firstAccount = zaPack.ledgerAccounts()[0]?.code;
+    expect(ledger.taxRates.some((row) => row.code === firstCode)).toBe(true);
+    expect(ledger.accounts.some((row) => row.code === firstAccount)).toBe(true);
+    const mappings = (await (
+      await fetch(`${server.url}/api/ledger/mappings`, { headers: auth(token) })
+    ).json()) as {
+      taxRates: { code: string; ledgerId: string }[];
+      accounts: { key: string; ledgerId: string }[];
+    };
+    expect(mappings.taxRates).toHaveLength(zaPack.taxCodes().length);
+    expect(mappings.accounts).toHaveLength(zaPack.ledgerAccounts().length);
+    expect(mappings.taxRates.some((row) => row.code === firstCode)).toBe(true);
+    const audit = (await (
+      await fetch(`${server.url}/api/audit`, { headers: auth(token) })
+    ).json()) as { chainValid: boolean; events: { body: { kind: string } }[] };
+    expect(audit.chainValid).toBe(true);
+    const kinds = audit.events.map((event) => event.body.kind);
+    expect(kinds).toContain("proposal.created");
+    expect(kinds).toContain("proposal.committed");
+    await server.close();
+    const again = await startLocalBackend({
+      host: "127.0.0.1",
+      port: 0,
+      token,
+      dataDir,
+    });
+    servers.push(again);
+    const stored = (await (
+      await fetch(`${again.url}/api/ledger/mappings`, { headers: auth(token) })
+    ).json()) as { taxRates: unknown[] };
+    expect(stored.taxRates).toHaveLength(zaPack.taxCodes().length);
+    await ledger.close();
+  });
+
+  it("does not approve setup when the ledger currency differs", async () => {
+    const ledger = await stubLedger("XXX");
+    const dataDir = await directory();
+    const token = "loopback-token";
+    const server = await startLocalBackend({
+      host: "127.0.0.1",
+      port: 0,
+      token,
+      dataDir,
+      ledger: { baseUrl: ledger.url, apiKey: "ledger-setup-key" },
+    });
+    servers.push(server);
+    const created = (await (
+      await fetch(`${server.url}/api/ledger/setup`, {
+        method: "POST",
+        headers: auth(token),
+      })
+    ).json()) as { id: string; previewHash: string };
+    expect(ledger.posts).toEqual([]);
+    const approved = (await (
+      await fetch(`${server.url}/api/proposals/${created.id}/approve`, {
+        method: "POST",
+        headers: { ...auth(token), "content-type": "application/json" },
+        body: JSON.stringify({ previewHash: created.previewHash }),
+      })
+    ).json()) as { status: string; error: string | null; formatted: string };
+    expect(approved.status).toBe("failed");
+    expect(approved.formatted).toBe(formatZaMoney(0n));
+    expect(ledger.posts).toEqual([]);
+    await ledger.close();
+  });
+
+  it("does not switch to a file ledger when Docker was not connected", async () => {
+    const dataDir = await directory();
+    const token = "loopback-token";
+    const server = await startLocalBackend({
+      host: "127.0.0.1",
+      port: 0,
+      token,
+      dataDir,
+    });
+    servers.push(server);
+    const created = (await (
+      await fetch(`${server.url}/api/ledger/setup`, {
+        method: "POST",
+        headers: auth(token),
+      })
+    ).json()) as { id: string; previewHash: string; status: string };
+    expect(created.status).toBe("pending");
+    const approved = (await (
+      await fetch(`${server.url}/api/proposals/${created.id}/approve`, {
+        method: "POST",
+        headers: { ...auth(token), "content-type": "application/json" },
+        body: JSON.stringify({ previewHash: created.previewHash }),
+      })
+    ).json()) as { status: string; error: string | null; formatted: string };
+    expect(approved.status).toBe("failed");
+    expect(approved.error).toContain("not connected");
+    expect(approved.error?.toLowerCase()).not.toContain("beancount");
+    expect(approved.formatted).toBe(formatZaMoney(0n));
+  });
+});
+
+type LedgerRow = Record<string, unknown>;
+
+async function stubLedger(currency: string): Promise<{
+  url: string;
+  posts: string[];
+  taxRates: LedgerRow[];
+  accounts: LedgerRow[];
+  close(): Promise<void>;
+}> {
+  const taxRates: LedgerRow[] = [];
+  const accounts: LedgerRow[] = [];
+  const posts: string[] = [];
+  const server: Server = createServer((request, response) => {
+    const url = new URL(request.url ?? "/", "http://127.0.0.1");
+    if (
+      request.method === "GET" &&
+      url.pathname === "/api/organization/current"
+    ) {
+      writeJson(response, {
+        metadata: {
+          base_currency: currency,
+          name: "Books",
+          organization_id: "org",
+        },
+      });
+      return;
+    }
+    if (request.method === "GET" && url.pathname === "/api/tax-rates") {
+      writeJson(response, { data: taxRates });
+      return;
+    }
+    if (request.method === "GET" && url.pathname === "/api/accounts") {
+      writeJson(response, { data: accounts });
+      return;
+    }
+    if (request.method !== "POST") {
+      response.writeHead(404);
+      response.end();
+      return;
+    }
+    const chunks: Buffer[] = [];
+    request.on("data", (chunk: Buffer) => {
+      chunks.push(chunk);
+    });
+    request.on("end", () => {
+      const body = JSON.parse(
+        Buffer.concat(chunks).toString("utf8"),
+      ) as LedgerRow;
+      posts.push(url.pathname);
+      if (url.pathname === "/api/tax-rates") {
+        const row = {
+          id: `tax-${taxRates.length + 1}`,
+          name: body.name,
+          code: body.code,
+          rate: body.rate,
+        };
+        taxRates.push(row);
+        writeJson(response, row);
+        return;
+      }
+      if (url.pathname === "/api/accounts") {
+        const detail =
+          typeof body.accountType === "string" ? body.accountType : "";
+        const row = {
+          id: `acct-${accounts.length + 1}`,
+          name: body.name,
+          code: body.code,
+          type: rootType(detail),
+          accountType: detail,
+          currencyCode: body.currencyCode,
+        };
+        accounts.push(row);
+        writeJson(response, row);
+        return;
+      }
+      response.writeHead(404);
+      response.end();
+    });
+  });
+  await new Promise<void>((resolve) => {
+    server.listen(0, "127.0.0.1", () => {
+      resolve();
+    });
+  });
+  const address = server.address();
+  if (address === null || typeof address === "string") {
+    throw new Error("The stub ledger did not bind");
+  }
+  return {
+    url: `http://127.0.0.1:${address.port}`,
+    posts,
+    taxRates,
+    accounts,
+    close() {
+      return new Promise((resolve) => {
+        server.close(() => {
+          resolve();
+        });
+      });
+    },
+  };
+}
+
+function rootType(detail: string): string {
+  switch (detail) {
+    case "asset":
+    case "liability":
+    case "equity":
+    case "income":
+    case "expense":
+      return detail;
+    default:
+      return "liability";
+  }
+}
+
+function writeJson(response: ServerResponse, body: unknown): void {
+  response.writeHead(200, { "content-type": "application/json" });
+  response.end(JSON.stringify(body));
 }
 
 function readUntil(child: ChildProcess, marker: string): Promise<string> {

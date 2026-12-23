@@ -53,11 +53,17 @@ running, and otherwise to a passphrase-encrypted file. The shell cannot list
 every secret. Optional browser sign-in opens the system browser and accepts a
 callback at `{product name, lowercased}://auth/callback`. Local mode starts a
 loopback sidecar with `node` and `packages/local-backend`. That process serves
-proposals, the audit chain, and a job table on `127.0.0.1`. It does not start a
-ledger container. `pnpm --filter @tallyhand/local-backend sea` runs
-`node --build-sea`; the blob cannot see PGlite's wasm, so the shell does not
-launch that binary. Signing is a later milestone. The choice of a remote page
-over a bundled UI is in
+proposals, the audit chain, and a job table on `127.0.0.1`. When Docker is
+running it also starts the pinned Bigcapital compose
+(`bigcapitalhq/server:v0.25.52` and `bigcapitalhq/webapp:v0.25.52`, with no
+watchtower) and talks to that service over HTTP. When Docker is missing, local
+mode says so and does not start another ledger. Approving the setup proposal
+needs a Bigcapital API key saved as `bigcapital-api-key`. Money stays on the
+country-pack formatter. Limits are in
+[docs/desktop-local-ledger.md](docs/desktop-local-ledger.md).
+`pnpm --filter @tallyhand/local-backend sea` runs `node --build-sea`; the blob
+cannot see PGlite's wasm, so the shell does not launch that binary. Signing is a
+later milestone. The choice of a remote page over a bundled UI is in
 [docs/desktop-connect-spike.md](docs/desktop-connect-spike.md).
 
 ## Docker quickstart

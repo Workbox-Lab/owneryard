@@ -8,10 +8,15 @@ import { zaPack } from "@tallyhand/country-za";
 import { formatZaMoney } from "@tallyhand/country-za/display";
 import {
   createAuditLog,
+  createRepositories,
   schema,
   seedBusiness,
   type Database,
 } from "@tallyhand/db";
+import {
+  applyLedgerSetup,
+  createBigcapitalLedger,
+} from "@tallyhand/ledger-bigcapital";
 import { migratePglite, openPglite } from "@tallyhand/db/pglite";
 import { ensureJobsTable, type Sql } from "@tallyhand/queue";
 import { eq } from "drizzle-orm";
@@ -23,7 +28,9 @@ export type LocalBooks = {
   sql: Sql;
   formatTotal(minor: bigint): string;
   createProposal(input: ProposalInput): Promise<ProposalRecord>;
+  createSetupProposal(): Promise<ProposalRecord>;
   approveProposal(id: string, previewHash: string): Promise<ProposalRecord>;
+  readMappings(): Promise<LedgerMappings>;
   readProposal(id: string): Promise<ProposalRecord | null>;
   readAudit(): Promise<AuditLogView>;
   close(): Promise<void>;
@@ -45,7 +52,21 @@ export type ProposalRecord = {
   ledgerRef: string | null;
   formatted: string;
   kind: string;
+  error: string | null;
 };
+
+export type LocalLedger = {
+  baseUrl: string;
+  apiKey: string;
+};
+
+export type LedgerMappings = {
+  taxRates: { code: string; ledgerId: string }[];
+  accounts: { key: string; ledgerId: string }[];
+};
+
+const LEDGER_NOT_CONNECTED =
+  "The local ledger is not connected, so the setup proposal was not approved. This computer does not switch to a file ledger.";
 
 type Persisted = typeof schema.proposals.$inferSelect;
 
@@ -53,7 +74,10 @@ type Persisted = typeof schema.proposals.$inferSelect;
  * Opens PGlite, applies migrations, and seeds one local business when the
  * directory is empty. The same directory is reused after a restart.
  */
-export async function openBooks(dataDir: string): Promise<LocalBooks> {
+export async function openBooks(
+  dataDir: string,
+  ledger?: LocalLedger | null,
+): Promise<LocalBooks> {
   await mkdir(dataDir, { recursive: true });
   await migratePglite(dataDir);
   const handle = await openPglite(dataDir);
@@ -69,6 +93,15 @@ export async function openBooks(dataDir: string): Promise<LocalBooks> {
   const book = new ProposalBook({
     committer: {
       async commit(request) {
+        if (request.kind === "ledger_setup") {
+          const ledgerRef = await commitSetup(
+            handle.db,
+            seeded.businessId,
+            ledger ?? null,
+            request.reference,
+          );
+          return { ledgerRef };
+        }
         commits.push(request.reference);
         return { ledgerRef: `local-${request.reference}` };
       },
@@ -80,6 +113,38 @@ export async function openBooks(dataDir: string): Promise<LocalBooks> {
       twoPersonRule: false,
     }),
   });
+  async function createProposal(input: ProposalInput): Promise<ProposalRecord> {
+    const commitsBefore = commits.length;
+    const created = await book.create({
+      businessId: seeded.businessId,
+      caller,
+      kind: input.kind,
+      input: { ...input.input, totalMinor: input.totalMinor.toString() },
+      ledgerPayload: input.ledgerPayload,
+      preview: input.preview,
+      totalMinor: input.totalMinor,
+    });
+    if (commits.length !== commitsBefore) {
+      throw new Error("A proposal was committed before it was approved");
+    }
+    await handle.db.insert(schema.proposals).values({
+      id: created.id,
+      businessId: created.businessId,
+      kind: created.kind,
+      version: created.version,
+      parentId: created.parentId,
+      status: created.status,
+      createdByUserId: created.createdByUserId,
+      channel: caller.channel,
+      input: { ...input.input, totalMinor: input.totalMinor.toString() },
+      ledgerPayload: input.ledgerPayload,
+      preview: input.preview,
+      previewHash: created.previewHash,
+      expiresAt: new Date(created.expiresAt),
+    });
+    return toRecord(created, input.totalMinor);
+  }
+
   return {
     businessId: seeded.businessId,
     userId: seeded.userId,
@@ -87,36 +152,20 @@ export async function openBooks(dataDir: string): Promise<LocalBooks> {
     formatTotal(minor) {
       return formatZaMoney(minor);
     },
-    async createProposal(input) {
-      const commitsBefore = commits.length;
-      const created = await book.create({
-        businessId: seeded.businessId,
-        caller,
-        kind: input.kind,
-        input: { ...input.input, totalMinor: input.totalMinor.toString() },
-        ledgerPayload: input.ledgerPayload,
-        preview: input.preview,
-        totalMinor: input.totalMinor,
+    createProposal,
+    createSetupProposal() {
+      const preview = {
+        currency: zaPack.currency,
+        taxCodes: zaPack.taxCodes().map((code) => code.code),
+        accounts: zaPack.ledgerAccounts().map((account) => account.key),
+      };
+      return createProposal({
+        kind: "ledger_setup",
+        totalMinor: 0n,
+        input: preview,
+        ledgerPayload: preview,
+        preview,
       });
-      if (commits.length !== commitsBefore) {
-        throw new Error("A proposal was committed before it was approved");
-      }
-      await handle.db.insert(schema.proposals).values({
-        id: created.id,
-        businessId: created.businessId,
-        kind: created.kind,
-        version: created.version,
-        parentId: created.parentId,
-        status: created.status,
-        createdByUserId: created.createdByUserId,
-        channel: caller.channel,
-        input: { ...input.input, totalMinor: input.totalMinor.toString() },
-        ledgerPayload: input.ledgerPayload,
-        preview: input.preview,
-        previewHash: created.previewHash,
-        expiresAt: new Date(created.expiresAt),
-      });
-      return toRecord(created, input.totalMinor);
     },
     async approveProposal(id, previewHash) {
       const result = await book.approve(id, previewHash, caller);
@@ -142,6 +191,7 @@ export async function openBooks(dataDir: string): Promise<LocalBooks> {
             ledgerRef: result.ledgerRef,
             formatted: formatZaMoney(minor),
             kind: current?.kind ?? "",
+            error: null,
           };
         case "failed":
           await handle.db
@@ -159,6 +209,7 @@ export async function openBooks(dataDir: string): Promise<LocalBooks> {
             ledgerRef: null,
             formatted: formatZaMoney(minor),
             kind: current?.kind ?? "",
+            error: result.error,
           };
         default: {
           const unreachable: never = result;
@@ -172,6 +223,20 @@ export async function openBooks(dataDir: string): Promise<LocalBooks> {
         return null;
       }
       return rowToRecord(row);
+    },
+    async readMappings() {
+      const rows = await handle.db
+        .select()
+        .from(schema.ledgerMappings)
+        .where(eq(schema.ledgerMappings.businessId, seeded.businessId));
+      return {
+        taxRates: rows
+          .filter((row) => row.kind === "tax_rate")
+          .map((row) => ({ code: row.tallyhandKey, ledgerId: row.ledgerId })),
+        accounts: rows
+          .filter((row) => row.kind === "account")
+          .map((row) => ({ key: row.tallyhandKey, ledgerId: row.ledgerId })),
+      };
     },
     async readAudit() {
       return audit.read(seeded.businessId);
@@ -240,6 +305,7 @@ function toRecord(
     ledgerRef: null,
     formatted: formatZaMoney(minor),
     kind: created.kind,
+    error: null,
   };
 }
 
@@ -260,7 +326,88 @@ function rowToRecord(row: Persisted): ProposalRecord {
     ledgerRef,
     formatted: formatZaMoney(minor),
     kind: row.kind,
+    error: errorText(row.error),
   };
+}
+
+async function commitSetup(
+  db: Database,
+  businessId: string,
+  ledger: LocalLedger | null,
+  reference: string,
+): Promise<string> {
+  if (ledger === null || ledger.baseUrl.trim().length === 0) {
+    throw new Error(LEDGER_NOT_CONNECTED);
+  }
+  if (ledger.apiKey.trim().length === 0) {
+    throw new Error(
+      "A ledger API key is required before the setup proposal can be approved.",
+    );
+  }
+  const adapter = createBigcapitalLedger({
+    baseUrl: ledger.baseUrl,
+    apiKey: ledger.apiKey.trim(),
+  });
+  const seeded = await applyLedgerSetup(adapter, zaPack);
+  const repositories = createRepositories(db);
+  for (const [index, code] of zaPack.taxCodes().entries()) {
+    const ledgerId = seeded.taxRateIds[index];
+    if (ledgerId === undefined) {
+      throw new Error("The ledger did not return a tax rate id");
+    }
+    await remember(repositories, businessId, "tax_rate", code.code, ledgerId);
+    await repositories.taxCodes.setLedgerTaxRate(
+      businessId,
+      code.code,
+      ledgerId,
+    );
+  }
+  for (const [index, account] of zaPack.ledgerAccounts().entries()) {
+    const ledgerId = seeded.accountIds[index];
+    if (ledgerId === undefined) {
+      throw new Error("The ledger did not return an account id");
+    }
+    await remember(repositories, businessId, "account", account.key, ledgerId);
+  }
+  return reference;
+}
+
+type Repositories = ReturnType<typeof createRepositories>;
+
+async function remember(
+  repositories: Repositories,
+  businessId: string,
+  kind: "tax_rate" | "account",
+  tallyhandKey: string,
+  ledgerId: string,
+): Promise<void> {
+  const current = await repositories.ledgerMappings.get(
+    businessId,
+    kind,
+    tallyhandKey,
+  );
+  if (current !== null) {
+    return;
+  }
+  await repositories.ledgerMappings.insert({
+    businessId,
+    kind,
+    tallyhandKey,
+    ledgerId,
+  });
+}
+
+function errorText(value: unknown): string | null {
+  if (typeof value === "string" && value.length > 0) {
+    return value;
+  }
+  if (value !== null && typeof value === "object" && "message" in value) {
+    const message = value.message;
+    if (typeof message === "string" && message.length > 0) {
+      return message;
+    }
+  }
+  return null;
 }
 
 function minorFrom(row: Persisted | null): bigint {

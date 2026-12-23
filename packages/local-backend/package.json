@@ -26,6 +26,7 @@
     "@tallyhand/country-za": "workspace:*",
     "@tallyhand/db": "workspace:*",
     "@tallyhand/ledger": "workspace:*",
+    "@tallyhand/ledger-bigcapital": "workspace:*",
     "@tallyhand/mcp-server": "workspace:*",
     "@tallyhand/queue": "workspace:*",
     "drizzle-orm": "0.45.4"

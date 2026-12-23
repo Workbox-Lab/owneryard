@@ -1,5 +1,6 @@
 mod deeplink;
 mod health;
+mod ledger;
 mod origin;
 mod secrets;
 mod sidecar;
@@ -186,7 +187,38 @@ async fn start_local(
     }
     let token = loopback_token(&secrets)?;
     let data = data_dir(&app)?;
-    sidecar::launch(&data, &token, &control).await
+    let api_key = bigcapital_api_key(&secrets);
+    let prep = ledger::prepare(&data, &api_key).await;
+    let mut report = match sidecar::launch(
+        &data,
+        &token,
+        &control,
+        &sidecar::LedgerConnection {
+            base_url: prep.base_url.clone(),
+            api_key: prep.api_key.clone(),
+        },
+    )
+    .await
+    {
+        Ok(report) => report,
+        Err(message) => sidecar::LocalReport {
+            running: false,
+            url: String::new(),
+            log_path: String::new(),
+            error: message,
+            ledger_message: String::new(),
+        },
+    };
+    report.ledger_message = prep.message;
+    Ok(report)
+}
+
+fn bigcapital_api_key(secrets: &SecretState) -> String {
+    let mut vault = secrets.lock();
+    match vault.get("bigcapital-api-key") {
+        Ok(value) => value,
+        Err(_) => String::new(),
+    }
 }
 
 fn loopback_token(secrets: &SecretState) -> Result<String, String> {

@@ -13,7 +13,16 @@ async function main(): Promise<void> {
     console.error("LOCAL_TOKEN and LOCAL_DATA_DIR are required");
     process.exit(1);
   }
-  const server = await startLocalBackend({ host, port, token, dataDir });
+  const baseUrl = process.env.BIGCAPITAL_BASE_URL?.trim() ?? "";
+  const apiKey = process.env.BIGCAPITAL_API_KEY?.trim() ?? "";
+  const ledger = baseUrl.length > 0 ? { baseUrl, apiKey } : null;
+  const server = await startLocalBackend({
+    host,
+    port,
+    token,
+    dataDir,
+    ledger,
+  });
   console.error(`listening ${server.url}`);
   const shutdown = (): void => {
     void server.close().then(() => {

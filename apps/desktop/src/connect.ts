@@ -44,14 +44,21 @@ export function localNotice(report: {
   running: boolean;
   url: string;
   error: string;
+  ledgerMessage?: string;
 }): string {
+  const parts: string[] = [];
   if (report.error.trim().length > 0) {
-    return report.error;
+    parts.push(report.error.trim());
+  } else if (report.running && report.url.startsWith("http://127.0.0.1:")) {
+    parts.push(`Local books are on ${report.url}.`);
+  } else {
+    parts.push("The local backend did not start.");
   }
-  if (report.running && report.url.startsWith("http://127.0.0.1:")) {
-    return `Local books are on ${report.url}.`;
+  const ledger = report.ledgerMessage?.trim() ?? "";
+  if (ledger.length > 0) {
+    parts.push(ledger);
   }
-  return "The local backend did not start.";
+  return parts.join(" ");
 }
 
 /**

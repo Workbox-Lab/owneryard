@@ -12,8 +12,8 @@ services:
       - bigcapital-server
       - bigcapital-webapp
     ports:
-      - "${PUBLIC_PROXY_PORT:-8080}:80"
-      - "${PUBLIC_PROXY_SSL_PORT:-8443}:443"
+      - "${BIGCAPITAL_PROXY_BIND:-0.0.0.0}:${PUBLIC_PROXY_PORT:-8080}:80"
+      - "${BIGCAPITAL_PROXY_BIND:-0.0.0.0}:${PUBLIC_PROXY_SSL_PORT:-8443}:443"
     volumes:
       - ./bigcapital/envoy.yaml:/etc/envoy/envoy.yaml:ro
     restart: on-failure
@@ -32,7 +32,7 @@ services:
         condition: service_started
       bigcapital-garage:
         condition: service_started
-    env_file: ./bigcapital.env
+    env_file: ${BIGCAPITAL_ENV_FILE:-./bigcapital.env}
     environment:
       DB_HOST: bigcapital-mysql
       DB_USER: ${DB_USER:?DB_USER is required}
@@ -70,7 +70,7 @@ services:
     command:
       - node dist/cli.js system:migrate:latest && node dist/cli.js
         tenants:migrate:latest
-    env_file: ./bigcapital.env
+    env_file: ${BIGCAPITAL_ENV_FILE:-./bigcapital.env}
     environment:
       DB_HOST: bigcapital-mysql
       DB_USER: ${DB_USER:?DB_USER is required}

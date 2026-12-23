@@ -893,6 +893,9 @@ importers:
       '@tallyhand/ledger':
         specifier: workspace:*
         version: link:../ledger
+      '@tallyhand/ledger-bigcapital':
+        specifier: workspace:*
+        version: link:../ledger-bigcapital
       '@tallyhand/mcp-server':
         specifier: workspace:*
         version: link:../mcp-server

@@ -141,4 +141,17 @@ describe("local mode", () => {
       }),
     ).toContain("/tmp/sidecar.log");
   });
+
+  it("says when Docker is missing and does not offer a file ledger", () => {
+    const notice = localNotice({
+      running: true,
+      url: "http://127.0.0.1:43123",
+      error: "",
+      ledgerMessage:
+        "Docker is not available, so the local ledger cannot start. Connect to a server. This computer does not switch to a file ledger.",
+    });
+    expect(notice).toContain("http://127.0.0.1:43123");
+    expect(notice).toContain("Docker is not available");
+    expect(notice.toLowerCase()).not.toContain("beancount");
+  });
 });

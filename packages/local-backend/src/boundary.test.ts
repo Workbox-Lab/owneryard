@@ -23,6 +23,20 @@ describe("local backend boundary", () => {
     }
     expect(hits).toEqual([]);
   });
+
+  it("does not import the file ledger", () => {
+    const hits: string[] = [];
+    for (const file of sourceFiles(root)) {
+      if (file.endsWith(".test.ts")) {
+        continue;
+      }
+      const text = readFileSync(file, "utf8");
+      if (text.includes("@tallyhand/ledger-beancount")) {
+        hits.push(file);
+      }
+    }
+    expect(hits).toEqual([]);
+  });
 });
 
 function sourceFiles(directory: string): string[] {

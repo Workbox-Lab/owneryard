@@ -35,6 +35,8 @@ describe("compose files", () => {
     expect(bigcapital).toContain("bigcapitalhq/server:v0.25.52");
     expect(bigcapital).toContain("bigcapitalhq/webapp:v0.25.52");
     expect(bigcapital).not.toContain("containrrr/watchtower");
+    expect(bigcapital).toContain("BIGCAPITAL_PROXY_BIND:-0.0.0.0");
+    expect(bigcapital).toContain("BIGCAPITAL_ENV_FILE:-./bigcapital.env");
     expect(bigcapital).not.toContain("bigcapitalhq/server:latest");
     expect(bigcapital).not.toContain("bigcapitalhq/webapp:latest");
     expect(bigcapital).not.toMatch(/^\s*build:/m);

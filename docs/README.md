@@ -12,6 +12,7 @@ from them.
 - [FAQ](faq.md)
 - [Demo GIF script](demo-gifs.md)
 - [Desktop Connect spike](desktop-connect-spike.md)
+- [Desktop local ledger](desktop-local-ledger.md)
 
 Launch drafts for Francois are in [launch](launch/checklist.md). They are not
 posted from this repository.

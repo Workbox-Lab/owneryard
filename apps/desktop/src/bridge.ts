@@ -22,6 +22,7 @@ export type LocalReport = {
   url: string;
   logPath: string;
   error: string;
+  ledgerMessage: string;
 };
 
 /**

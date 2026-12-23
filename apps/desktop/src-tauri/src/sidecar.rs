@@ -21,6 +21,13 @@ pub struct LocalReport {
     pub url: String,
     pub log_path: String,
     pub error: String,
+    pub ledger_message: String,
+}
+
+/// Ledger URL and API key for the sidecar. Empty fields are left unset.
+pub struct LedgerConnection {
+    pub base_url: String,
+    pub api_key: String,
 }
 
 /// Shared with the process that must stop the sidecar on quit.
@@ -112,6 +119,7 @@ pub async fn launch(
     data_dir: &Path,
     token: &str,
     control: &Control,
+    ledger: &LedgerConnection,
 ) -> Result<LocalReport, String> {
     control.stop.store(false, Ordering::SeqCst);
     {
@@ -123,6 +131,7 @@ pub async fn launch(
                 url: url.clone(),
                 log_path: display_log(control),
                 error: String::new(),
+                ledger_message: String::new(),
             });
         }
     }
@@ -148,9 +157,14 @@ pub async fn launch(
             .env("LOCAL_HOST", "127.0.0.1")
             .env("LOCAL_PORT", port.to_string())
             .env("LOCAL_TOKEN", token)
-            .env("LOCAL_DATA_DIR", data_dir.join("pglite"))
-            .current_dir(data_dir)
-            .stdin(Stdio::null());
+            .env("LOCAL_DATA_DIR", data_dir.join("pglite"));
+        if !ledger.base_url.is_empty() {
+            command.env("BIGCAPITAL_BASE_URL", &ledger.base_url);
+        }
+        if !ledger.api_key.is_empty() {
+            command.env("BIGCAPITAL_API_KEY", &ledger.api_key);
+        }
+        command.current_dir(data_dir).stdin(Stdio::null());
     }
     let command_thread = Arc::clone(&command);
     let log_for_thread = log_path.clone();
@@ -176,6 +190,7 @@ pub async fn launch(
                 url,
                 log_path: log_path.display().to_string(),
                 error: String::new(),
+                ledger_message: String::new(),
             })
         }
         Err(message) => {
@@ -190,14 +205,14 @@ pub async fn launch(
             } else {
                 logged
             };
-            if !error.contains(token) {
-                *control.error.lock().unwrap_or_else(|err| err.into_inner()) = error.clone();
-            }
+            let error = public_error(error, token, &ledger.api_key);
+            *control.error.lock().unwrap_or_else(|err| err.into_inner()) = error.clone();
             Ok(LocalReport {
                 running: false,
                 url: String::new(),
                 log_path: log_path.display().to_string(),
                 error,
+                ledger_message: String::new(),
             })
         }
     }
@@ -225,6 +240,14 @@ fn spawn_child(command: &Mutex<Command>, log_path: &Path) -> Result<Child, Strin
     command
         .spawn()
         .map_err(|_| "The local backend could not be started".to_string())
+}
+
+fn public_error(message: String, token: &str, api_key: &str) -> String {
+    let key = api_key.trim();
+    if message.contains(token) || (!key.is_empty() && message.contains(key)) {
+        return "The local backend did not start.".to_string();
+    }
+    message
 }
 
 fn display_log(control: &Control) -> String {

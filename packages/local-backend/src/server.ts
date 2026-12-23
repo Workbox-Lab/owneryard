@@ -10,7 +10,12 @@ import { PRODUCT_NAME } from "@tallyhand/config/product";
 import { ProposalError } from "@tallyhand/core";
 import { enqueueJob, getJob } from "@tallyhand/queue";
 
-import { openBooks, type LocalBooks, type ProposalRecord } from "./books.js";
+import {
+  openBooks,
+  type LocalBooks,
+  type LocalLedger,
+  type ProposalRecord,
+} from "./books.js";
 import { startJobWorker } from "./jobs.js";
 import { createLocalMcp } from "./mcp.js";
 
@@ -21,6 +26,7 @@ export type LocalServerOptions = {
   port: number;
   token: string;
   dataDir: string;
+  ledger?: LocalLedger | null;
 };
 
 export type LocalServer = {
@@ -42,7 +48,7 @@ export async function startLocalBackend(
   if (options.token.length === 0) {
     throw new Error("A loopback token is required");
   }
-  const books = await openBooks(options.dataDir);
+  const books = await openBooks(options.dataDir, options.ledger ?? null);
   const stopJobs = startJobWorker(books.sql, 50);
   let closed = false;
   let mcp: Awaited<ReturnType<typeof createLocalMcp>> | null = null;
@@ -112,6 +118,14 @@ async function handle(
     }
     if (request.method === "GET" && path === "/api/audit") {
       sendJson(response, 200, await books.readAudit());
+      return;
+    }
+    if (request.method === "POST" && path === "/api/ledger/setup") {
+      sendJson(response, 201, await books.createSetupProposal());
+      return;
+    }
+    if (request.method === "GET" && path === "/api/ledger/mappings") {
+      sendJson(response, 200, await books.readMappings());
       return;
     }
     if (request.method === "POST" && path === "/api/proposals") {
